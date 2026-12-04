@@ -23,13 +23,11 @@ namespace App\Sequence;
  * panel_rearranged (drag/resize/collapse on any currently open panel), full_space_entered,
  * full_space_exited, space_marker_selected, conversation_opened, event_rsvped.
  *
- * `trigger.type` is usually elapsed_time | narration_done | member_action, but can also be
- * continue_button: an explicit, member-pressed control (androidxr.elonn.app's
- * PresentationNarrationBanner), used only where the natural interaction a beat would otherwise
- * key off can't be reliably detected on-device -- confirmed live this session that gesture-end
- * detection for panel_rearranged does not reliably fire on the real Aura hardware, across
- * multiple panels and resize attempts. panel_rearranged remains a real, recognized action for
- * any future beat that wants it; beat.arrange_panels below no longer gates on it.
+ * Independent of trigger, androidxr.elonn.app's own rendering also gives the member an explicit
+ * forward/back control on every beat -- a universal manual fallback, since not every trigger
+ * above has been confirmed to fire reliably on real hardware (panel_rearranged's gesture-end
+ * detection, confirmed live this session, does not). A beat is still authored with its real,
+ * honest trigger regardless; the fallback is Runtime presentation chrome, not Demo content.
  *
  * Narration/suggested_prompt text below is draft content, not final copy -- reviewable and
  * editable before a live run, not something to treat as locked down.
@@ -102,11 +100,10 @@ final class GuidedWalkthrough
                 'id' => 'beat.arrange_panels',
                 'narration' => [
                     'text' => 'Arrange your world however you like. Move things out of the way, '
-                        . 'bring them closer, or make more room for what you\'re doing. Tap '
-                        . 'Continue when you\'re ready.',
+                        . 'bring them closer, or make more room for what you\'re doing.',
                     'language' => 'en-US',
                 ],
-                'trigger' => ['type' => 'continue_button'],
+                'trigger' => ['type' => 'member_action', 'action' => 'panel_rearranged'],
             ],
             [
                 // Follow (Entry remaining accessible while other windows stay put) is

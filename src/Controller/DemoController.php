@@ -180,7 +180,7 @@ final class DemoController
         $object = [
             'id' => $objectId,
             'type' => 'demo.presentation',
-            'title' => 'Investor Pitch Walkthrough',
+            'title' => 'Guided Walkthrough',
             'name' => '',
             'summary' => 'A guided walkthrough of Elonn on Android XR.',
             'description' => '',

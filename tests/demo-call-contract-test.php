@@ -9,7 +9,7 @@ use App\Http\Request;
 use App\Http\Response;
 use App\Security\ServiceAuthenticator;
 use App\Security\SignedRequestVerifier;
-use App\Sequence\InvestorPitchSequence;
+use App\Sequence\GuidedWalkthrough;
 use App\ServiceDescriptor;
 use App\Sequence\SequenceRepository;
 
@@ -69,9 +69,9 @@ $presentOperation = $contract['endpoints'][0]['operations'][0] ?? [];
 $presentedObject = $spatialCall['objects'][0] ?? [];
 $presentedResource = $spatialCall['resources'][0] ?? [];
 $presentedPlacement = $spatialCall['placements'][0] ?? [];
-$expectedStepCount = count(InvestorPitchSequence::steps());
-$panelOneStep = demo_first_step($presentedResource, 'step.present_panel_1');
-$panelOneInvocation = $panelOneStep['operation_invocation'] ?? null;
+$expectedStepCount = count(GuidedWalkthrough::steps());
+$discoverFirstBeat = demo_first_step($presentedResource, 'beat.discover_first');
+$discoverFirstTrigger = $discoverFirstBeat['trigger'] ?? null;
 
 $checks = [
     'demo.present with spatial_ui declared returns one demo.presentation Object, one presentation.sequence Resource, one carry Placement, no errors' =>
@@ -101,12 +101,29 @@ $checks = [
         ($presentedResource['content']['required_capabilities'] ?? []) === ['spatial_ui']
         && count($presentedResource['content']['steps'] ?? []) === $expectedStepCount,
 
-    'a step with operation_invocation preserves the canonical Action shape' =>
-        is_array($panelOneInvocation)
-        && array_key_exists('service', $panelOneInvocation)
-        && array_key_exists('operation', $panelOneInvocation)
-        && array_key_exists('object_id', $panelOneInvocation)
-        && is_array($panelOneInvocation['payload'] ?? null),
+    'a member_action beat carries a generic trigger, never a pre-known Object id' =>
+        is_array($discoverFirstTrigger)
+        && ($discoverFirstTrigger['type'] ?? '') === 'member_action'
+        && ($discoverFirstTrigger['action'] ?? '') === 'finding_opened'
+        && !array_key_exists('ref', $discoverFirstTrigger)
+        && !array_key_exists('object_id', $discoverFirstTrigger),
+
+    'no beat carries operation_invocation -- a beat only reacts to real state, never causes it' =>
+        array_reduce(
+            (array) ($presentedResource['content']['steps'] ?? []),
+            static fn (bool $carry, array $step): bool => $carry && !array_key_exists('operation_invocation', $step),
+            true
+        ),
+
+    'no beat hardcodes a member-specific Object id, search result or Service response' =>
+        array_reduce(
+            (array) ($presentedResource['content']['steps'] ?? []),
+            static function (bool $carry, array $step): bool {
+                $encoded = json_encode($step) ?: '';
+                return $carry && !str_contains($encoded, 'REPLACE_WITH_REAL') && !str_contains($encoded, '"object_id"');
+            },
+            true
+        ),
 
     'a Runtime not declaring the required capability receives demo.capability_unavailable, no content' =>
         demo_has_error($nonSpatialCall, 'demo.capability_unavailable')

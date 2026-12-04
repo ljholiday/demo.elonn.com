@@ -12,7 +12,7 @@ final class ServiceDescriptor
         return [
             'service' => 'demo',
             'description' => 'Presents a demonstration sequence to a compatible Runtime -- content and capability requirements only; native presentation is the Runtime\'s own responsibility.',
-            'supports' => ['demonstration walkthrough', 'investor pitch presentation'],
+            'supports' => ['demonstration walkthrough', 'guided product walkthrough'],
             'returns' => ['objects' => ['demo.presentation'], 'resources' => ['presentation.sequence']],
             'cost' => 'none',
             'side_effects' => [],

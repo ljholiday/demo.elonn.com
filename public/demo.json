@@ -6,7 +6,7 @@
     "purpose": "Owns demonstration content -- sequences, assets, and capability requirements -- and returns one as a canonical Service Dataset for native Runtime presentation."
   },
   "contract": {
-    "revision": 1,
+    "revision": 2,
     "published": "2026-12-04T00:00:00Z"
   },
   "labels": {},
@@ -72,7 +72,7 @@
         },
         "content.sequence_resource": "The id of this demonstration's presentation.sequence Resource, in the same Dataset's resources list."
       },
-      "presentation.sequence Resource": "content.required_capabilities: list<string> of Runtime capability keys (dev.elonn canonical/README.md, context.runtime.capabilities vocabulary) that must all be true for a Runtime to receive the full sequence. content.steps: an ordered list of step objects; each step is a bag of independent, optional presentation primitives -- target{kind,ref}, frame{type,relative_to}, position{unit,x,y,z}, animation{effect,duration_ms,easing}, interaction{target,type}, progression{type,...} (what advances the sequence: elapsed_time|completion_event|member_interaction), narration{text,language}, operation_invocation{service,operation,object_id} (canonical Action shape, for a step that causes real state rather than assuming it). This Resource type and vocabulary are Runtime-owned in design (decision.androidxr_presentation_sequence_architecture_20261203, agents.elonn.com #914); Demo mints and owns only its own instances, per dev.elonn canonical/README.md's promotion rule (not yet promoted to a shared canonical/*.md -- one producer today)."
+      "presentation.sequence Resource": "content.required_capabilities: list<string> of Runtime capability keys (dev.elonn canonical/README.md, context.runtime.capabilities vocabulary) that must all be true for a Runtime to receive the full sequence. content.steps: an ordered list of beat objects; each beat is a bag of independent, optional presentation primitives -- target{kind,ref} (asset-only), frame{type,relative_to}, position{unit,x,y,z}, animation{effect,duration_ms,easing}, trigger{type,...} (what advances the sequence: elapsed_time|narration_done|member_action, the last naming a generic action -- search_submitted|finding_opened|panel_rearranged|full_space_entered|full_space_exited|space_marker_selected|conversation_opened|event_rsvped -- never a pre-known Object id), narration{text,language}, suggested_prompt{text} (nudge copy for Entry, never a literal instruction the Runtime submits). A beat never carries operation_invocation: it only reacts to real platform state the member's own request produced, never causes state itself. This Resource type and vocabulary are Runtime-owned in design (decision.androidxr_guided_walkthrough_20261204, supersedes decision.androidxr_presentation_sequence_architecture_20261203, agents.elonn.com #914); Demo mints and owns only its own instances, per dev.elonn canonical/README.md's promotion rule (not yet promoted to a shared canonical/*.md -- one producer today)."
     }
   },
   "errors": [

@@ -2,15 +2,22 @@
 
 `demo.elonn.local` is Elonn's demonstration-presentation service.
 
-Demo receives canonical Calls from Conductor and returns the one fixed investor-pitch
+Demo receives canonical Calls from Conductor and returns the one fixed guided-walkthrough
 demonstration as a canonical Service Dataset: a `demo.presentation` Object plus a
-`presentation.sequence` Resource carrying an ordered list of presentation-primitive steps.
+`presentation.sequence` Resource carrying an ordered list of presentation-primitive beats.
 Demo owns demonstration content, assets, and capability requirements only. It does not
-execute a step, animate anything, speak narration, observe a gesture, or own any
+execute a beat, animate anything, speak narration, observe a gesture, or own any
 Runtime-specific rendering -- that is entirely the calling Runtime's native responsibility.
+Demo also never manufactures search results, hardcodes a member-specific Object id, or
+substitutes for another Service's functionality: every beat only reacts, via a generic
+`trigger.action`, to the *kind* of thing the member just did (a Finding opened, a panel
+rearranged, Full Space entered) -- the real Findings, panels and conversations a beat reacts
+to always come from the member's own ordinary request, resolved by Conductor like any other
+Call.
 
 Full architectural record: `agents.elonn.com` memory record
-`decision.androidxr_presentation_sequence_architecture_20261203` (id 914).
+`decision.androidxr_guided_walkthrough_20261204` (supersedes
+`decision.androidxr_presentation_sequence_architecture_20261203`, id 914).
 
 ## Layout
 
@@ -26,7 +33,7 @@ tests/
 vendor/
 ```
 
-No `migrations/`: v1's one sequence is static fixture content (`src/Sequence/InvestorPitchSequence.php`), not database-backed.
+No `migrations/`: v1's one sequence is static fixture content (`src/Sequence/GuidedWalkthrough.php`), not database-backed. `src/Environment/` is the separate demo-environment provisioning/reset module (fictional demo population, applied through other Services' own real operations) -- distinct from the sequence content above, never hardcoding anything the sequence itself reacts to.
 
 ## Routes
 
@@ -71,11 +78,13 @@ degraded sequence.
   names the Resource below; one `carry` Placement.
 - `presentation.sequence` Resource (`canonical/resource.md` -- no canonical-text-field
   requirement): `content.required_capabilities` (`list<string>`) and `content.steps`, an
-  ordered list where each step is an independent bag of optional presentation primitives --
-  `target`, `frame`, `position`, `animation`, `interaction`, `progression`, `narration`,
-  and, for a step that must cause real state rather than assume it, `operation_invocation`
-  (canonical Action's own shape). This follows `canonical/drawing-operation.md`'s
-  `drawing.marks` Resource precedent directly.
+  ordered list where each step ("beat") is an independent bag of optional presentation
+  primitives -- `target` (asset-only), `frame`, `position`, `animation`, `trigger`,
+  `narration`, `suggested_prompt`. A beat never carries `operation_invocation`: it only
+  reacts to real state via `trigger.action` (`search_submitted`, `finding_opened`,
+  `panel_rearranged`, `full_space_entered`, `full_space_exited`, `space_marker_selected`,
+  `conversation_opened`, `event_rsvped`), never causes it. This follows
+  `canonical/drawing-operation.md`'s `drawing.marks` Resource precedent directly.
 
 The Resource type and primitive vocabulary are designed to be Runtime-owned, not
 Demo-specific: a second demonstration, from any Service, reuses the same vocabulary with
@@ -93,8 +102,11 @@ yet promoted to a shared `canonical/*.md` document while Demo remains its only p
 
 ## Notes
 
-- Before the live investor run, replace every `REPLACE_WITH_REAL_*` placeholder in
-  `src/Sequence/InvestorPitchSequence.php` with the real Service/operation/Object ids of
-  the three panels the sequence presents.
+- The narration/suggested-prompt copy in `GuidedWalkthrough.php` is draft content, reviewed
+  and editable before a live run -- not locked down.
+- Before a live run, the demo environment (`src/Environment/`) must be provisioned: a
+  dedicated demo member plus a fabricated, interconnected population of supporting members,
+  communities, events, documents and conversations, created through the real operations of
+  the Services that own them (never direct database writes, never this Service's own code).
 - No Web or Unity driver exists yet. A sequence's `required_capabilities` keeps it from
   being offered to a Runtime that cannot present it; nothing here special-cases androidxr.

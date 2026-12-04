@@ -23,6 +23,11 @@ return [
             'token' => demo_string_config('ELONN_ADMIN_DEMO_TOKEN'),
         ],
     ],
+    'services' => [
+        'api_base_url' => rtrim(demo_string_config('ELONN_API_BASE_URL', demo_peer_url('api', $environment)), '/'),
+        'social_base_url' => rtrim(demo_string_config('ELONN_SOCIAL_BASE_URL', demo_peer_url('social', $environment)), '/'),
+        'docs_base_url' => rtrim(demo_string_config('ELONN_DOCS_BASE_URL', demo_peer_url('docs', $environment)), '/'),
+    ],
 ];
 
 function demo_string_config(string $key, string $default = ''): string

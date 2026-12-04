@@ -29,6 +29,11 @@ final class Response
         return new self($status, $body, ['Content-Type' => 'text/plain; charset=utf-8']);
     }
 
+    public static function redirect(string $url, int $status = 303): self
+    {
+        return new self($status, '', ['Location' => $url]);
+    }
+
     /**
      * @param array<string, mixed> $payload
      */

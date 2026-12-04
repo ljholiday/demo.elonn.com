@@ -67,7 +67,7 @@ final class DemoController
             ], 401);
         }
 
-        $sequence = $this->sequenceRepository->investorPitch();
+        $sequence = $this->sequenceRepository->guidedWalkthrough();
 
         return Response::json([
             'component' => 'demo.elonn',
@@ -157,7 +157,7 @@ final class DemoController
      */
     private function presentDataset(array $call): array
     {
-        $sequence = $this->sequenceRepository->investorPitch();
+        $sequence = $this->sequenceRepository->guidedWalkthrough();
         $requiredCapabilities = (array) $sequence['required_capabilities'];
 
         if (!$this->runtimeHasCapabilities($call, $requiredCapabilities)) {

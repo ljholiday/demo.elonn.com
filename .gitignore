@@ -1,5 +1,6 @@
 .env
 storage/logs/*.log
+storage/demo-environment-status.json
 
 public/favicon.ico
 public/robots.txt

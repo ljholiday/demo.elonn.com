@@ -2,7 +2,7 @@
 
 Demo is Elonn's demonstration-presentation Service.
 
-It accepts authenticated canonical Calls from Conductor. `demo.present` returns the one fixed investor-pitch demonstration as a canonical Service Dataset: a `demo.presentation` Object plus a `presentation.sequence` Resource carrying the ordered steps. Demo owns demonstration content and capability requirements only; executing a step -- spatial placement, animation, narration, gesture observation -- is entirely the Runtime's own native responsibility, never Demo's.
+It accepts authenticated canonical Calls from Conductor. `demo.present` returns the one fixed guided-walkthrough demonstration as a canonical Service Dataset: a `demo.presentation` Object plus a `presentation.sequence` Resource carrying the ordered beats. Demo owns demonstration content and capability requirements only; executing a beat -- spatial placement, animation, narration, gesture observation -- is entirely the Runtime's own native responsibility, never Demo's. A beat only reacts to the kind of thing the member actually did; it never hardcodes which Object, search result, or Service response that was.
 
 ## Contract
 

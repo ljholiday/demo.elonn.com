@@ -16,18 +16,22 @@ namespace App\Sequence;
  * manufactures search results or substitutes for another Service's functionality. Every real
  * panel, Finding, conversation and calendar entry the member sees comes from the member's own
  * ordinary request, resolved by Conductor like any other Call; a beat only reacts, via
- * `trigger.action`, to the generic *kind* of thing that just happened (a Finding opened, a
- * panel rearranged, Full Space entered) -- never to which specific Object it was.
+ * `trigger.action`, to the generic *kind* of thing that just happened (a Finding opened, Full
+ * Space entered) -- never to which specific Object it was.
  *
  * `trigger.action` values the Runtime recognizes: search_submitted, finding_opened,
- * panel_rearranged (drag/resize/collapse on any currently open panel), full_space_entered,
- * full_space_exited, space_marker_selected, conversation_opened, event_rsvped.
+ * full_space_entered, full_space_exited, space_marker_selected, conversation_opened,
+ * event_rsvped. panel_rearranged (drag/resize/collapse on any open panel) was tried and
+ * removed: confirmed live that gesture-end detection does not reliably fire on the real Aura
+ * hardware, across multiple panels and resize attempts -- beat.arrange_panels below has no
+ * trigger of its own as a result (androidxr.elonn.app's GuideController no longer recognizes
+ * the action at all), relying entirely on the manual fallback below.
  *
  * Independent of trigger, androidxr.elonn.app's own rendering also gives the member an explicit
- * forward/back control on every beat -- a universal manual fallback, since not every trigger
- * above has been confirmed to fire reliably on real hardware (panel_rearranged's gesture-end
- * detection, confirmed live this session, does not). A beat is still authored with its real,
- * honest trigger regardless; the fallback is Runtime presentation chrome, not Demo content.
+ * forward/back control on every beat -- a universal manual fallback for any trigger that isn't
+ * confirmed to fire reliably on real hardware, not only the one removed above. A beat is still
+ * authored with its real, honest trigger wherever one exists; the fallback is Runtime
+ * presentation chrome, not Demo content.
  *
  * Narration/suggested_prompt text below is draft content, not final copy -- reviewable and
  * editable before a live run, not something to treat as locked down.
@@ -103,7 +107,6 @@ final class GuidedWalkthrough
                         . 'bring them closer, or make more room for what you\'re doing.',
                     'language' => 'en-US',
                 ],
-                'trigger' => ['type' => 'member_action', 'action' => 'panel_rearranged'],
             ],
             [
                 // Follow (Entry remaining accessible while other windows stay put) is

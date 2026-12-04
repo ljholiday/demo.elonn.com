@@ -1,0 +1,110 @@
+{
+  "service": {
+    "id": "demo.elonn",
+    "name": "Demo",
+    "domain": "demonstration",
+    "purpose": "Owns demonstration content -- sequences, assets, and capability requirements -- and returns one as a canonical Service Dataset for native Runtime presentation."
+  },
+  "contract": {
+    "revision": 1,
+    "published": "2026-12-04T00:00:00Z"
+  },
+  "labels": {},
+  "invocation": {
+    "base_url": "https://demo.elonn.com"
+  },
+  "authentication": {
+    "required": true,
+    "scheme": "elonn-signed-request"
+  },
+  "endpoints": [
+    {
+      "id": "demo.call",
+      "method": "POST",
+      "path": "/demo/call",
+      "purpose": "Accept one authenticated canonical Call for Demo and return one canonical Service Dataset.",
+      "operations": [
+        {
+          "id": "demo.present",
+          "purpose": "Present a demonstration sequence to a compatible Runtime. Model-selectable: a member may ask directly (\"show me the Elonn demo\", \"introduce me to Elonn\") without first opening the Demo Service Dashboard.",
+          "model_selectable": true,
+          "side_effects": false,
+          "arguments": {}
+        }
+      ],
+      "request": {
+        "structure": "Call"
+      },
+      "response": {
+        "structure": "Dataset"
+      },
+      "authorization": [
+        "conductor.elonn"
+      ],
+      "side_effects": false,
+      "privacy": [
+        "Demo receives the calling Runtime's declared capabilities (context.runtime.capabilities) to decide whether to serve the sequence. Demo reads no other member data and persists nothing."
+      ],
+      "errors": [
+        "demo.service_auth_failed",
+        "call.id_required",
+        "call.content_required",
+        "call.context_required",
+        "demo.unsupported_operation",
+        "demo.capability_unavailable"
+      ]
+    }
+  ],
+  "structures": {
+    "canonical": [
+      "Call",
+      "Dataset",
+      "Resource",
+      "Placement"
+    ],
+    "service": {
+      "demo.presentation object": {
+        "canonical_text_fields": {
+          "title": {"type": "string", "meaning": "The demonstration's display name."},
+          "name": {"type": "string", "meaning": "The identifying name. Always empty -- no distinct concept beyond title."},
+          "summary": {"type": "string", "meaning": "A one-line description of the demonstration."},
+          "description": {"type": "string", "meaning": "Always empty -- no distinct concept beyond summary."}
+        },
+        "content.sequence_resource": "The id of this demonstration's presentation.sequence Resource, in the same Dataset's resources list."
+      },
+      "presentation.sequence Resource": "content.required_capabilities: list<string> of Runtime capability keys (dev.elonn canonical/README.md, context.runtime.capabilities vocabulary) that must all be true for a Runtime to receive the full sequence. content.steps: an ordered list of step objects; each step is a bag of independent, optional presentation primitives -- target{kind,ref}, frame{type,relative_to}, position{unit,x,y,z}, animation{effect,duration_ms,easing}, interaction{target,type}, progression{type,...} (what advances the sequence: elapsed_time|completion_event|member_interaction), narration{text,language}, operation_invocation{service,operation,object_id} (canonical Action shape, for a step that causes real state rather than assuming it). This Resource type and vocabulary are Runtime-owned in design (decision.androidxr_presentation_sequence_architecture_20261203, agents.elonn.com #914); Demo mints and owns only its own instances, per dev.elonn canonical/README.md's promotion rule (not yet promoted to a shared canonical/*.md -- one producer today)."
+    }
+  },
+  "errors": [
+    {
+      "code": "demo.service_auth_failed",
+      "class": "auth",
+      "message": "Authenticated Conductor service request is required."
+    },
+    {
+      "code": "call.id_required",
+      "class": "contract",
+      "message": "Call.id is required."
+    },
+    {
+      "code": "call.content_required",
+      "class": "contract",
+      "message": "Call.content is required."
+    },
+    {
+      "code": "call.context_required",
+      "class": "contract",
+      "message": "Call.context is required."
+    },
+    {
+      "code": "demo.unsupported_operation",
+      "class": "unsupported",
+      "message": "Demo supports operation demo.present."
+    },
+    {
+      "code": "demo.capability_unavailable",
+      "class": "unsupported",
+      "message": "This demonstration requires Runtime capabilities not declared on this Call."
+    }
+  ]
+}

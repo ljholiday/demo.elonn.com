@@ -1,0 +1,8 @@
+.env
+storage/logs/*.log
+
+public/favicon.ico
+public/robots.txt
+public/error_log
+
+.env.example

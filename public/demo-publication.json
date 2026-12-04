@@ -1,0 +1,20 @@
+{
+  "service": {
+    "id": "demo.elonn",
+    "name": "Demo",
+    "domain": "demonstration",
+    "description": "Owns the fixed investor-pitch demonstration sequence: an ordered set of presentation-primitive steps (position, animation, interaction, progression, narration) for a compatible spatial Runtime to execute natively."
+  },
+  "capabilities": [
+    {
+      "id": "demo_sequence",
+      "description": "Serve the one fixed investor-pitch demonstration sequence as a presentation.sequence Resource, for a Runtime declaring the required capabilities."
+    }
+  ],
+  "contract": {
+    "json": "https://demo.elonn.com/demo.json",
+    "markdown": "https://demo.elonn.com/demo.md",
+    "revision": 1
+  },
+  "published": "2026-12-04T00:00:00Z"
+}

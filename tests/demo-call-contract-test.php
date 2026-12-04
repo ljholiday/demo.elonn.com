@@ -102,7 +102,11 @@ $checks = [
         && count($presentedResource['content']['steps'] ?? []) === $expectedStepCount,
 
     'a step with operation_invocation preserves the canonical Action shape' =>
-        is_array($panelOneInvocation) && array_key_exists('service', $panelOneInvocation),
+        is_array($panelOneInvocation)
+        && array_key_exists('service', $panelOneInvocation)
+        && array_key_exists('operation', $panelOneInvocation)
+        && array_key_exists('object_id', $panelOneInvocation)
+        && is_array($panelOneInvocation['payload'] ?? null),
 
     'a Runtime not declaring the required capability receives demo.capability_unavailable, no content' =>
         demo_has_error($nonSpatialCall, 'demo.capability_unavailable')

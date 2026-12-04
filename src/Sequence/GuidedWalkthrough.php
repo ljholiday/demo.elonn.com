@@ -55,7 +55,7 @@ final class GuidedWalkthrough
                 'id' => 'beat.welcome_narrate',
                 'narration' => [
                     'text' => "Welcome to Elonn. Your world, your people, your possibilities. "
-                        . "It all begins here. Simply tell Elonn what you're looking for.",
+                        . "Let's start simple -- try asking me to find coffee shops in Seattle.",
                     'language' => 'en-US',
                 ],
                 'trigger' => ['type' => 'narration_done'],
@@ -73,7 +73,12 @@ final class GuidedWalkthrough
             ],
             [
                 'id' => 'beat.discover_first',
-                'suggested_prompt' => ['text' => 'Ask Elonn to find something that interests you.'],
+                'narration' => [
+                    'text' => 'Go ahead and search for coffee shops in Seattle -- then open one of '
+                        . 'the results to see more.',
+                    'language' => 'en-US',
+                ],
+                'suggested_prompt' => ['text' => 'Find coffee shops in Seattle.'],
                 'trigger' => ['type' => 'member_action', 'action' => 'finding_opened'],
             ],
             [
@@ -109,7 +114,12 @@ final class GuidedWalkthrough
             ],
             [
                 'id' => 'beat.geo_prompt',
-                'suggested_prompt' => ['text' => 'Find coffee shops, restaurants or parks nearby.'],
+                'narration' => [
+                    'text' => "Let's see what's nearby -- try asking what's around you, then open "
+                        . "one of the results to see where it is.",
+                    'language' => 'en-US',
+                ],
+                'suggested_prompt' => ['text' => "What's nearby?"],
                 'trigger' => ['type' => 'member_action', 'action' => 'finding_opened'],
             ],
             [
@@ -140,14 +150,20 @@ final class GuidedWalkthrough
             ],
             [
                 'id' => 'beat.connect_prompt',
-                'suggested_prompt' => ['text' => 'Find something to do this weekend.'],
+                'narration' => [
+                    'text' => "Ask what's happening in Seattle this weekend, then open one of the "
+                        . "events to see who's already planning to go.",
+                    'language' => 'en-US',
+                ],
+                'suggested_prompt' => ['text' => "What's happening in Seattle this weekend?"],
                 'trigger' => ['type' => 'member_action', 'action' => 'conversation_opened'],
             ],
             [
                 'id' => 'beat.connect_narrate',
                 'narration' => [
-                    'text' => "Elonn isn't just about finding things. It's about finding "
-                        . "people, sharing experiences and discovering what you can do together.",
+                    'text' => "Elonn isn't just about finding things. It's about finding people, "
+                        . "sharing experiences and discovering what you can do together. If this "
+                        . "looks like something you'd enjoy, RSVP to let them know you're in.",
                     'language' => 'en-US',
                 ],
                 'trigger' => ['type' => 'member_action', 'action' => 'event_rsvped'],

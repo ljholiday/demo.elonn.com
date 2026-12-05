@@ -214,10 +214,9 @@ final class DemoController
     }
 
     /**
-     * conductor.elonn.local's ServicePlanner::serviceContext() forwards the original Runtime
-     * context's `runtime` field (including `capabilities`) into every Service invocation --
-     * confirmed by direct code read (agents.elonn.com #914). Reading it here is ordinary
-     * Service-side domain logic, not a Conductor/World extension.
+     * Every Call Conductor sends to a Service carries the originating Runtime's declared
+     * capabilities, forwarded from the Runtime context's `runtime.capabilities` field. Reading
+     * it here is ordinary Service-side domain logic, not a Conductor/World extension.
      *
      * @param array<string, mixed> $call
      * @param list<string> $required

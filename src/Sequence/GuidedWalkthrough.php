@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace App\Sequence;
 
 /**
- * The one fixed demonstration content (decision.androidxr_guided_walkthrough_20261204, Demo owns
- * the Resource instance, not the vocabulary). Every beat is a bag of independent, optional
- * primitives (narration/suggested_prompt/target) -- never a cue-type enum keyed to this one
- * script.
+ * The one fixed demonstration content. Demo owns the Resource instance, not the vocabulary.
+ * Every beat is a bag of independent, optional primitives (narration/suggested_prompt/target)
+ * -- never a cue-type enum keyed to this one script.
  *
  * A beat never names a pre-known Object id, never carries an operation_invocation, and never
  * advances the sequence on its own: no beat auto-advances via a timer, narration finishing, or

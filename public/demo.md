@@ -8,7 +8,7 @@ It accepts authenticated canonical Calls from Conductor. `demo.present` returns 
 
 - Service id: `demo.elonn`
 - Domain: `demonstration`
-- Revision: `1`
+- Revision: `2`
 - Published: `2026-12-04T00:00:00Z`
 - Canonical JSON: `https://demo.elonn.com/demo.json`
 - Service Publication: `https://demo.elonn.com/demo-publication.json`
@@ -27,18 +27,16 @@ It accepts authenticated canonical Calls from Conductor. `demo.present` returns 
 
 ## Capability gating
 
-Every Call Conductor sends to a Service already carries the originating Runtime's declared capabilities, forwarded from `context.runtime.capabilities` (confirmed in `conductor.elonn.local`'s `ServicePlanner::serviceContext()`). `demo.present` compares the sequence's own `required_capabilities` (currently `["spatial_ui"]`) against the Call's `context.runtime.capabilities` and returns `demo.capability_unavailable` when a required capability is not declared true, rather than silently sending spatial content to a Runtime that cannot present it. This is ordinary Service-side logic -- no Conductor or World change was needed.
+Every Call Conductor sends to a Service already carries the originating Runtime's declared capabilities, forwarded from `context.runtime.capabilities`. `demo.present` compares the sequence's own `required_capabilities` (currently `["spatial_ui"]`) against the Call's `context.runtime.capabilities` and returns `demo.capability_unavailable` when a required capability is not declared true, rather than silently sending spatial content to a Runtime that cannot present it. This is ordinary Service-side logic.
 
 ## Representation
 
 `demo.present` returns:
 
 - One `demo.presentation` Object (the four canonical text fields; `content.sequence_resource` names the Resource below), placed on `carry`.
-- One `presentation.sequence` Resource (`canonical/resource.md` -- no canonical-text-field requirement; content shape owned by `type`). Its `content.steps` is an ordered list of steps, each an independent bag of presentation primitives -- `target`, `frame`, `position`, `animation`, `interaction`, `progression`, `narration`, and, for a step that causes real state rather than assuming it, `operation_invocation` (canonical Action's own shape). This follows `canonical/drawing-operation.md`'s `drawing.marks` Resource precedent directly.
+- One `presentation.sequence` Resource (`canonical/resource.md` -- no canonical-text-field requirement; content shape owned by `type`). Its `content.steps` is an ordered list of beats, each an independent bag of optional presentation primitives -- `target{kind,ref}` (asset-only), `frame{type,relative_to}`, `position{unit,x,y,z}`, `animation{effect,duration_ms,easing}`, `narration{text,language}`, `suggested_prompt{text}` (nudge copy for Entry, never a literal instruction the Runtime submits). A beat never carries `operation_invocation` and never auto-advances the sequence on any signal of its own: the member reads or hears a beat's own narration and suggested_prompt, performs the action themselves on the real platform, then advances to the next beat themselves via the Runtime's own forward/back navigation.
 
 The Resource type and vocabulary are designed to be Runtime-owned, not Demo-specific -- a second demonstration, from any Service, reuses the same vocabulary with no Runtime code change. Per `canonical/README.md`'s promotion rule, it is not yet promoted to a shared `canonical/*.md` document while Demo remains its only producer.
-
-Full architectural record: `agents.elonn.com` memory record `decision.androidxr_presentation_sequence_architecture_20261203` (id 914).
 
 ## Errors
 

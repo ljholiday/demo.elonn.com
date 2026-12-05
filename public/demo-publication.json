@@ -3,7 +3,7 @@
     "id": "demo.elonn",
     "name": "Demo",
     "domain": "demonstration",
-    "description": "Owns the fixed guided-walkthrough demonstration sequence: an ordered set of presentation-primitive beats (position, animation, trigger, narration) for a compatible spatial Runtime to execute natively, reacting to the member's own real platform activity."
+    "description": "Owns the fixed guided-walkthrough demonstration sequence: an ordered set of presentation-primitive beats (position, animation, narration) for a compatible spatial Runtime to execute natively, advanced by the member's own manual navigation as they perform each beat's real platform activity."
   },
   "capabilities": [
     {

@@ -9,11 +9,11 @@ Demo owns demonstration content, assets, and capability requirements only. It do
 execute a beat, animate anything, speak narration, observe a gesture, or own any
 Runtime-specific rendering -- that is entirely the calling Runtime's native responsibility.
 Demo also never manufactures search results, hardcodes a member-specific Object id, or
-substitutes for another Service's functionality: every beat only reacts, via a generic
-`trigger.action`, to the *kind* of thing the member just did (a Finding opened, a panel
-rearranged, Full Space entered) -- the real Findings, panels and conversations a beat reacts
-to always come from the member's own ordinary request, resolved by Conductor like any other
-Call.
+substitutes for another Service's functionality, and it never advances the sequence itself: the
+member reads or hears a beat's own narration, performs the real platform action themselves (a
+search, opening a Finding, entering Full Space), and moves to the next beat themselves -- the
+real Findings, panels and conversations a beat's narration points at always come from the
+member's own ordinary request, resolved by Conductor like any other Call.
 
 Full architectural record: `agents.elonn.com` memory record
 `decision.androidxr_guided_walkthrough_20261204` (supersedes
@@ -79,11 +79,10 @@ degraded sequence.
 - `presentation.sequence` Resource (`canonical/resource.md` -- no canonical-text-field
   requirement): `content.required_capabilities` (`list<string>`) and `content.steps`, an
   ordered list where each step ("beat") is an independent bag of optional presentation
-  primitives -- `target` (asset-only), `frame`, `position`, `animation`, `trigger`,
-  `narration`, `suggested_prompt`. A beat never carries `operation_invocation`: it only
-  reacts to real state via `trigger.action` (`search_submitted`, `finding_opened`,
-  `panel_rearranged`, `full_space_entered`, `full_space_exited`, `space_marker_selected`,
-  `conversation_opened`, `event_rsvped`), never causes it. This follows
+  primitives -- `target` (asset-only), `frame`, `position`, `animation`, `narration`,
+  `suggested_prompt`. A beat never carries `operation_invocation` and never advances the
+  sequence on its own: the member performs each beat's real platform action themselves, then
+  moves to the next beat themselves via the Runtime's own forward/back navigation. This follows
   `canonical/drawing-operation.md`'s `drawing.marks` Resource precedent directly.
 
 The Resource type and primitive vocabulary are designed to be Runtime-owned, not

@@ -71,7 +71,6 @@ $presentedResource = $spatialCall['resources'][0] ?? [];
 $presentedPlacement = $spatialCall['placements'][0] ?? [];
 $expectedStepCount = count(GuidedWalkthrough::steps());
 $discoverFirstBeat = demo_first_step($presentedResource, 'beat.discover_first');
-$discoverFirstTrigger = $discoverFirstBeat['trigger'] ?? null;
 
 $checks = [
     'demo.present with spatial_ui declared returns one demo.presentation Object, one presentation.sequence Resource, one carry Placement, no errors' =>
@@ -101,12 +100,10 @@ $checks = [
         ($presentedResource['content']['required_capabilities'] ?? []) === ['spatial_ui']
         && count($presentedResource['content']['steps'] ?? []) === $expectedStepCount,
 
-    'a member_action beat carries a generic trigger, never a pre-known Object id' =>
-        is_array($discoverFirstTrigger)
-        && ($discoverFirstTrigger['type'] ?? '') === 'member_action'
-        && ($discoverFirstTrigger['action'] ?? '') === 'finding_opened'
-        && !array_key_exists('ref', $discoverFirstTrigger)
-        && !array_key_exists('object_id', $discoverFirstTrigger),
+    'a beat carries no pre-known Object id, even one the member is guided to open' =>
+        $discoverFirstBeat !== []
+        && !array_key_exists('ref', $discoverFirstBeat)
+        && !array_key_exists('object_id', $discoverFirstBeat),
 
     'no beat carries operation_invocation -- a beat only reacts to real state, never causes it' =>
         array_reduce(

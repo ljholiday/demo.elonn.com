@@ -8,30 +8,26 @@ namespace App\Sequence;
  * The one fixed demonstration content, as of decision.androidxr_guided_walkthrough_20261204
  * (supersedes decision.androidxr_presentation_sequence_architecture_20261203, agents.elonn.com
  * #914): Demo owns the Resource instance, not the vocabulary. Every beat is a bag of
- * independent, optional primitives (trigger/narration/suggested_prompt/target) -- never a
- * cue-type enum keyed to this one script.
+ * independent, optional primitives (narration/suggested_prompt/target) -- never a cue-type enum
+ * keyed to this one script.
  *
  * A beat never names a pre-known Object id and never carries an operation_invocation of its
- * own. Demo's job is guidance, narration, presentation and progression only -- it never
- * manufactures search results or substitutes for another Service's functionality. Every real
- * panel, Finding, conversation and calendar entry the member sees comes from the member's own
- * ordinary request, resolved by Conductor like any other Call; a beat only reacts, via
- * `trigger.action`, to the generic *kind* of thing that just happened (a Finding opened, Full
- * Space entered) -- never to which specific Object it was.
+ * own. Demo's job is guidance, narration and presentation only -- it never advances the
+ * sequence itself, manufactures search results, or substitutes for another Service's
+ * functionality. The member reads or hears a beat's own narration and suggested_prompt,
+ * performs the real platform action themselves (a search, opening a Finding, entering Full
+ * Space, sending an RSVP), and then moves to the next beat themselves, using the Runtime's own
+ * forward/back navigation -- every real panel, Finding, conversation and calendar entry the
+ * member sees still comes from their own ordinary request, resolved by Conductor like any other
+ * Call; Demo just never reacts to or waits on any of it.
  *
- * `trigger.action` values the Runtime recognizes: search_submitted, finding_opened,
- * full_space_entered, full_space_exited, space_marker_selected, conversation_opened,
- * event_rsvped. panel_rearranged (drag/resize/collapse on any open panel) was tried and
- * removed: confirmed live that gesture-end detection does not reliably fire on the real Aura
- * hardware, across multiple panels and resize attempts -- beat.arrange_panels below has no
- * trigger of its own as a result (androidxr.elonn.app's GuideController no longer recognizes
- * the action at all), relying entirely on the manual fallback below.
- *
- * Independent of trigger, androidxr.elonn.app's own rendering also gives the member an explicit
- * forward/back control on every beat -- a universal manual fallback for any trigger that isn't
- * confirmed to fire reliably on real hardware, not only the one removed above. A beat is still
- * authored with its real, honest trigger wherever one exists; the fallback is Runtime
- * presentation chrome, not Demo content.
+ * An earlier design (decision.androidxr_guided_walkthrough_20261204 as first written) had each
+ * beat carry a `trigger` naming what would auto-advance it (a timer, narration finishing, or a
+ * generic platform event such as finding_opened or full_space_entered), observed by
+ * androidxr.elonn.app's GuideController. That mechanism is removed entirely: no beat ever
+ * auto-advances, of any kind. Manual forward/back navigation -- originally added only as a
+ * fallback for one trigger that proved unreliable on real Aura hardware (panel_rearranged,
+ * confirmed live not to fire reliably, since removed) -- is now the sole way any beat advances.
  *
  * Narration/suggested_prompt text below is draft content, not final copy -- reviewable and
  * editable before a live run, not something to treat as locked down.
@@ -59,7 +55,6 @@ final class GuidedWalkthrough
                 'frame' => ['type' => 'member_relative'],
                 'position' => ['unit' => 'meters', 'x' => 0.0, 'y' => 0.0, 'z' => 2.0],
                 'animation' => ['effect' => 'fade_in', 'duration_ms' => 1200, 'easing' => 'ease_out'],
-                'trigger' => ['type' => 'elapsed_time', 'duration_ms' => 1200],
             ],
             [
                 'id' => 'beat.welcome_narrate',
@@ -68,7 +63,6 @@ final class GuidedWalkthrough
                         . "Let's start simple -- try asking me to find coffee shops in Seattle.",
                     'language' => 'en-US',
                 ],
-                'trigger' => ['type' => 'narration_done'],
             ],
             [
                 // Reveal of the Runtime's own Entry/input bar is local presentation chrome, not
@@ -79,7 +73,6 @@ final class GuidedWalkthrough
                 'frame' => ['type' => 'member_relative'],
                 'position' => ['unit' => 'meters', 'x' => -0.3, 'y' => 0.5, 'z' => 2.0],
                 'animation' => ['effect' => 'move', 'duration_ms' => 900, 'easing' => 'ease_in_out'],
-                'trigger' => ['type' => 'elapsed_time', 'duration_ms' => 900],
             ],
             [
                 'id' => 'beat.discover_first',
@@ -89,7 +82,6 @@ final class GuidedWalkthrough
                     'language' => 'en-US',
                 ],
                 'suggested_prompt' => ['text' => 'Find coffee shops in Seattle.'],
-                'trigger' => ['type' => 'member_action', 'action' => 'finding_opened'],
             ],
             [
                 'id' => 'beat.discover_second',
@@ -98,7 +90,6 @@ final class GuidedWalkthrough
                         . 'you continue exploring. Try opening one more.',
                     'language' => 'en-US',
                 ],
-                'trigger' => ['type' => 'member_action', 'action' => 'finding_opened'],
             ],
             [
                 'id' => 'beat.arrange_panels',
@@ -110,16 +101,14 @@ final class GuidedWalkthrough
             ],
             [
                 // Follow (Entry remaining accessible while other windows stay put) is
-                // demonstrated here where it genuinely applies, in Home Space. No dedicated
-                // trigger action exists for "the member used Follow" -- it is native Runtime
-                // window chrome the member discovers, not a Demo-dispatched event.
+                // demonstrated here where it genuinely applies, in Home Space -- native Runtime
+                // window chrome the member discovers, not something this beat causes or detects.
                 'id' => 'beat.follow_note',
                 'narration' => [
                     'text' => 'Notice Entry stays within reach while you keep working -- '
                         . 'move it out of the way without losing it.',
                     'language' => 'en-US',
                 ],
-                'trigger' => ['type' => 'narration_done'],
             ],
             [
                 'id' => 'beat.geo_prompt',
@@ -129,7 +118,6 @@ final class GuidedWalkthrough
                     'language' => 'en-US',
                 ],
                 'suggested_prompt' => ['text' => "What's nearby?"],
-                'trigger' => ['type' => 'member_action', 'action' => 'finding_opened'],
             ],
             [
                 'id' => 'beat.geo_invite_full_space',
@@ -138,7 +126,6 @@ final class GuidedWalkthrough
                         . "and explore the world around you.",
                     'language' => 'en-US',
                 ],
-                'trigger' => ['type' => 'member_action', 'action' => 'full_space_entered'],
             ],
             [
                 'id' => 'beat.geo_explore_markers',
@@ -146,7 +133,6 @@ final class GuidedWalkthrough
                     'text' => 'Look around. Select a marker to learn more about a place.',
                     'language' => 'en-US',
                 ],
-                'trigger' => ['type' => 'member_action', 'action' => 'space_marker_selected'],
             ],
             [
                 'id' => 'beat.geo_return',
@@ -155,7 +141,6 @@ final class GuidedWalkthrough
                         . "to join you.",
                     'language' => 'en-US',
                 ],
-                'trigger' => ['type' => 'member_action', 'action' => 'full_space_exited'],
             ],
             [
                 'id' => 'beat.connect_prompt',
@@ -165,7 +150,6 @@ final class GuidedWalkthrough
                     'language' => 'en-US',
                 ],
                 'suggested_prompt' => ['text' => "What's happening in Seattle this weekend?"],
-                'trigger' => ['type' => 'member_action', 'action' => 'conversation_opened'],
             ],
             [
                 'id' => 'beat.connect_narrate',
@@ -175,7 +159,6 @@ final class GuidedWalkthrough
                         . "looks like something you'd enjoy, RSVP to let them know you're in.",
                     'language' => 'en-US',
                 ],
-                'trigger' => ['type' => 'member_action', 'action' => 'event_rsvped'],
             ],
             [
                 'id' => 'beat.organize_narrate',
@@ -183,7 +166,6 @@ final class GuidedWalkthrough
                     'text' => 'This is your world. Keep exploring.',
                     'language' => 'en-US',
                 ],
-                'trigger' => ['type' => 'narration_done'],
             ],
         ];
     }

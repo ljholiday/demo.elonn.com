@@ -15,10 +15,6 @@ search, opening a Finding, entering Full Space), and moves to the next beat them
 real Findings, panels and conversations a beat's narration points at always come from the
 member's own ordinary request, resolved by Conductor like any other Call.
 
-Full architectural record: `agents.elonn.com` memory record
-`decision.androidxr_guided_walkthrough_20261204` (supersedes
-`decision.androidxr_presentation_sequence_architecture_20261203`, id 914).
-
 ## Layout
 
 ```text
@@ -57,7 +53,7 @@ Use `.env` for deployment state and keep it uncommitted. The committed example f
 
 `POST /demo/call` accepts a canonical `Call` and returns a canonical `Dataset`. It is an
 internal service boundary and requires an authenticated `conductor.elonn` caller -- no
-other Service or Runtime calls Demo directly, by design (decision #914): the Runtime's
+other Service or Runtime calls Demo directly, by design: the Runtime's
 existing `onDispatch`/World Call path is the only invocation route, the same as any other
 Service.
 
@@ -82,8 +78,7 @@ degraded sequence.
   primitives -- `target` (asset-only), `frame`, `position`, `animation`, `narration`,
   `suggested_prompt`. A beat never carries `operation_invocation` and never advances the
   sequence on its own: the member performs each beat's real platform action themselves, then
-  moves to the next beat themselves via the Runtime's own forward/back navigation. This follows
-  `canonical/drawing-operation.md`'s `drawing.marks` Resource precedent directly.
+  moves to the next beat themselves via the Runtime's own forward/back navigation.
 
 The Resource type and primitive vocabulary are designed to be Runtime-owned, not
 Demo-specific: a second demonstration, from any Service, reuses the same vocabulary with

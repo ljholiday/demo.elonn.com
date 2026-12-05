@@ -40,14 +40,11 @@ final class GuidedWalkthrough
     {
         return [
             [
-                'id' => 'beat.welcome_logo',
+                'id' => 'beat.welcome_narrate',
                 'target' => ['kind' => 'asset', 'ref' => 'demo.asset.elonn_logo'],
                 'frame' => ['type' => 'member_relative'],
                 'position' => ['unit' => 'meters', 'x' => 0.0, 'y' => 0.0, 'z' => 2.0],
                 'animation' => ['effect' => 'fade_in', 'duration_ms' => 1200, 'easing' => 'ease_out'],
-            ],
-            [
-                'id' => 'beat.welcome_narrate',
                 'narration' => [
                     'text' => "Welcome to Elonn. Your world, your people, your possibilities. "
                         . "Let's start simple -- try asking me to find coffee shops in Seattle.",
@@ -63,6 +60,10 @@ final class GuidedWalkthrough
                 'frame' => ['type' => 'member_relative'],
                 'position' => ['unit' => 'meters', 'x' => -0.3, 'y' => 0.5, 'z' => 2.0],
                 'animation' => ['effect' => 'move', 'duration_ms' => 900, 'easing' => 'ease_in_out'],
+                'narration' => [
+                    'text' => "That's your Entry box -- use it any time to ask me something.",
+                    'language' => 'en-US',
+                ],
             ],
             [
                 'id' => 'beat.discover_first',

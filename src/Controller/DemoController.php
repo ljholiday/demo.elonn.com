@@ -254,7 +254,11 @@ final class DemoController
             'type' => 'demo.presentation',
             'title' => 'Guided Walkthrough',
             'name' => '',
-            'summary' => 'A guided walkthrough of Elonn.',
+            // The canonical summary field IS this beat's own narration text -- the Runtime's
+            // already-generic Object rendering (summary.isNotBlank()) shows it with no
+            // demo-specific Runtime code at all; content.narration keeps text+language together
+            // for whichever Runtime also speaks it aloud.
+            'summary' => (string) ($beat['narration']['text'] ?? 'A guided walkthrough of Elonn.'),
             'description' => '',
             'content' => $content,
             'resources' => [],

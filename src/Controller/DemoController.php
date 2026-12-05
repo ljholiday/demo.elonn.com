@@ -282,6 +282,11 @@ final class DemoController
                 'service' => 'demo',
                 'operation' => (string) ($call['content']['operation'] ?? ''),
                 'call_id' => (string) ($call['id'] ?? ''),
+                // The beat Object IS this response's whole result (world.elonn's Composer,
+                // Composer::navigatedSubject()) -- lets an in-place demo.advance/demo.back
+                // dispatch replace the container's displayed content/Actions with this beat's
+                // own, generically, the same declared-root_object mechanism any Service can use.
+                'root_object' => $objectId,
             ],
             [$placement]
         );

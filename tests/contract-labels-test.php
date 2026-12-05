@@ -47,7 +47,7 @@ foreach ($labels as $ref => $text) {
 }
 
 $checks = [
-    'demo.present takes no model-sourced arguments, so there are no labels to resolve' =>
+    'No Demo operation takes a model-sourced argument, so there are no labels to resolve' =>
         $issues === [] && $labels === [],
     'Contract and Publication declare the same revision' =>
         ($contract['contract']['revision'] ?? null) === ($publication['contract']['revision'] ?? null),

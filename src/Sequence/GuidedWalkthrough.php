@@ -5,18 +5,19 @@ declare(strict_types=1);
 namespace App\Sequence;
 
 /**
- * The one fixed demonstration content. Demo owns the Resource instance, not the vocabulary.
- * Every beat is a bag of independent, optional primitives (narration/suggested_prompt/target)
- * -- never a cue-type enum keyed to this one script.
+ * The spatial-capable demonstration content, served to a Runtime whose declared capabilities
+ * include `spatial_ui` (SequenceRepository::scriptForRuntime()). Demo owns each beat's Object
+ * instance, not the vocabulary. Every beat is a bag of independent, optional primitives
+ * (narration/suggested_prompt/target/frame/position/animation) -- never a cue-type enum keyed to
+ * this one script.
  *
- * A beat never names a pre-known Object id, never carries an operation_invocation, and never
- * advances the sequence on its own: no beat auto-advances via a timer, narration finishing, or
- * any platform event. The member reads or hears a beat's own narration and suggested_prompt,
- * performs the real platform action themselves (a search, opening a Finding, entering Full
- * Space, sending an RSVP), and moves to the next beat themselves via the Runtime's own
- * forward/back navigation -- every real panel, Finding, conversation and calendar entry the
- * member sees comes from their own ordinary request, resolved by Conductor like any other Call;
- * Demo only guides and narrates, never reacting to or waiting on any of it.
+ * A beat never names a pre-known Object id, and never advances itself: no beat auto-advances via
+ * a timer, narration finishing, or any platform event. Its own `next`/`back` Actions
+ * (DemoController's demo.advance/demo.back) are ordinary dispatched Actions the member presses
+ * themselves -- the same generic Action mechanism every other Service already uses (dev.elonn
+ * canonical/action.md). Every real panel, Finding, conversation and calendar entry the member
+ * sees along the way comes from their own ordinary request, resolved by Conductor like any other
+ * Call; Demo only guides and narrates, never reacting to or waiting on any of it.
  *
  * Narration/suggested_prompt text below is draft content, not final copy -- reviewable and
  * editable before a live run, not something to treat as locked down.
@@ -26,12 +27,6 @@ final class GuidedWalkthrough
     public static function id(): string
     {
         return 'demo.presentation:guided_walkthrough';
-    }
-
-    /** @return list<string> */
-    public static function requiredCapabilities(): array
-    {
-        return ['spatial_ui'];
     }
 
     /** @return list<array<string, mixed>> */

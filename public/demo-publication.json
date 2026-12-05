@@ -3,18 +3,18 @@
     "id": "demo.elonn",
     "name": "Demo",
     "domain": "demonstration",
-    "description": "Owns the fixed guided-walkthrough demonstration sequence: an ordered set of presentation-primitive beats (position, animation, narration) for a compatible spatial Runtime to execute natively, advanced by the member's own manual navigation as they perform each beat's real platform activity."
+    "description": "Owns the guided-walkthrough demonstration: one beat at a time, as an ordinary Object with its own narration and presentation primitives, advanced by the member pressing that beat's own Back/Next Actions as they perform each beat's real platform activity. Picks a script suited to the calling Runtime's own declared capabilities."
   },
   "capabilities": [
     {
       "id": "demo_sequence",
-      "description": "Serve the one fixed guided-walkthrough demonstration sequence as a presentation.sequence Resource, for a Runtime declaring the required capabilities."
+      "description": "Serve the current beat of the guided-walkthrough demonstration suited to the calling Runtime's declared capabilities, as an ordinary Object with Back/Next Actions."
     }
   ],
   "contract": {
     "json": "https://demo.elonn.com/demo.json",
     "markdown": "https://demo.elonn.com/demo.md",
-    "revision": 2
+    "revision": 3
   },
-  "published": "2026-12-04T00:00:00Z"
+  "published": "2026-12-05T00:00:00Z"
 }

@@ -10,17 +10,26 @@ use App\Http\Response;
 use App\Security\ServiceAuthenticator;
 use App\Security\SignedRequestVerifier;
 use App\Sequence\GuidedWalkthrough;
+use App\Sequence\GuidedWalkthroughWeb;
 use App\ServiceDescriptor;
 use App\Sequence\SequenceRepository;
 
-$spatialCall = demo_call_payload(demo_call_controller(), [
-    'id' => 'call:test:present',
+$spatialSteps = GuidedWalkthrough::steps();
+$webSteps = GuidedWalkthroughWeb::steps();
+$spatialScriptId = GuidedWalkthrough::id();
+$webScriptId = GuidedWalkthroughWeb::id();
+$spatialFirstObjectId = $spatialScriptId . ':' . $spatialSteps[0]['id'];
+$spatialLastObjectId = $spatialScriptId . ':' . $spatialSteps[count($spatialSteps) - 1]['id'];
+$webFirstObjectId = $webScriptId . ':' . $webSteps[0]['id'];
+
+$spatialPresent = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:present-spatial',
     'content' => ['operation' => 'demo.present'],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
 ], 'conductor.elonn');
 
-$nonSpatialCall = demo_call_payload(demo_call_controller(), [
-    'id' => 'call:test:present-non-spatial',
+$webPresent = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:present-web',
     'content' => ['operation' => 'demo.present'],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => false]]],
 ], 'conductor.elonn');
@@ -29,6 +38,36 @@ $noRuntimeContextCall = demo_call_payload(demo_call_controller(), [
     'id' => 'call:test:present-no-runtime',
     'content' => ['operation' => 'demo.present'],
     'context' => [],
+], 'conductor.elonn');
+
+$advanceFromFirstA = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:advance-a',
+    'content' => ['operation' => 'demo.advance', 'object_id' => $spatialFirstObjectId],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
+], 'conductor.elonn');
+
+$advanceFromFirstB = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:advance-b',
+    'content' => ['operation' => 'demo.advance', 'object_id' => $spatialFirstObjectId],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
+], 'conductor.elonn');
+
+$backFromFirst = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:back-from-first',
+    'content' => ['operation' => 'demo.back', 'object_id' => $spatialFirstObjectId],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
+], 'conductor.elonn');
+
+$advancePastLast = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:advance-past-last',
+    'content' => ['operation' => 'demo.advance', 'object_id' => $spatialLastObjectId],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
+], 'conductor.elonn');
+
+$beatNotFound = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:beat-not-found',
+    'content' => ['operation' => 'demo.advance', 'object_id' => 'demo.presentation:nonexistent'],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
 ], 'conductor.elonn');
 
 $unsupportedOperation = demo_call_payload(demo_call_controller(), [
@@ -64,72 +103,99 @@ $application = (string) file_get_contents(__DIR__ . '/../src/Application.php');
 $descriptor = ServiceDescriptor::payload();
 $publication = json_decode((string) file_get_contents(__DIR__ . '/../public/demo-publication.json'), true);
 $contract = json_decode((string) file_get_contents(__DIR__ . '/../public/demo.json'), true);
-$presentOperation = $contract['endpoints'][0]['operations'][0] ?? [];
+$operations = $contract['endpoints'][0]['operations'] ?? [];
+$presentOperation = demo_operation($operations, 'demo.present');
+$advanceOperation = demo_operation($operations, 'demo.advance');
+$backOperation = demo_operation($operations, 'demo.back');
 
-$presentedObject = $spatialCall['objects'][0] ?? [];
-$presentedResource = $spatialCall['resources'][0] ?? [];
-$presentedPlacement = $spatialCall['placements'][0] ?? [];
-$expectedStepCount = count(GuidedWalkthrough::steps());
-$discoverFirstBeat = demo_first_step($presentedResource, 'beat.discover_first');
+$spatialObject = $spatialPresent['objects'][0] ?? [];
+$spatialActions = $spatialObject['actions']['local'] ?? [];
+$spatialBack = demo_action_by_id($spatialActions, 'back');
+$spatialNext = demo_action_by_id($spatialActions, 'next');
+
+$webObject = $webPresent['objects'][0] ?? [];
+
+$secondBeatObject = $advanceFromFirstA['objects'][0] ?? [];
+$secondBeatActions = $secondBeatObject['actions']['local'] ?? [];
+
+$lastBeatAgainObject = $advancePastLast['objects'][0] ?? [];
+$lastBeatAgainNext = demo_action_by_id($lastBeatAgainObject['actions']['local'] ?? [], 'next');
+
+$backFromFirstObject = $backFromFirst['objects'][0] ?? [];
 
 $checks = [
-    'demo.present with spatial_ui declared returns one demo.presentation Object, one presentation.sequence Resource, one carry Placement, no errors' =>
-        demo_is_dataset($spatialCall)
-        && ($spatialCall['errors'] ?? null) === []
-        && count($spatialCall['objects'] ?? []) === 1
-        && count($spatialCall['resources'] ?? []) === 1
-        && count($spatialCall['placements'] ?? []) === 1
-        && ($presentedObject['type'] ?? '') === 'demo.presentation'
-        && ($presentedResource['type'] ?? '') === 'presentation.sequence'
-        && ($presentedPlacement['type'] ?? '') === 'carry',
+    'demo.present with spatial_ui declared returns the first spatial beat as one demo.presentation Object, one carry Placement, no errors' =>
+        demo_is_dataset($spatialPresent)
+        && ($spatialPresent['errors'] ?? null) === []
+        && count($spatialPresent['objects'] ?? []) === 1
+        && count($spatialPresent['placements'] ?? []) === 1
+        && ($spatialObject['id'] ?? '') === $spatialFirstObjectId
+        && ($spatialObject['type'] ?? '') === 'demo.presentation'
+        && ($spatialPresent['placements'][0]['content']['object'] ?? '') === $spatialFirstObjectId,
+
+    'demo.present with spatial_ui absent returns the first beat of the web script instead' =>
+        ($webObject['id'] ?? '') === $webFirstObjectId,
+
+    'a Call with no runtime context at all defaults to the web script, not a crash' =>
+        ($noRuntimeContextCall['objects'][0]['id'] ?? '') === $webFirstObjectId
+        && ($noRuntimeContextCall['errors'] ?? null) === [],
 
     'the demo.presentation Object declares all four canonical text fields independently at the top level' =>
-        is_string($presentedObject['title'] ?? null) && ($presentedObject['title'] ?? '') !== ''
-        && ($presentedObject['name'] ?? null) === ''
-        && is_string($presentedObject['summary'] ?? null) && ($presentedObject['summary'] ?? '') !== ''
-        && ($presentedObject['description'] ?? null) === '',
+        is_string($spatialObject['title'] ?? null) && ($spatialObject['title'] ?? '') !== ''
+        && ($spatialObject['name'] ?? null) === ''
+        && is_string($spatialObject['summary'] ?? null) && ($spatialObject['summary'] ?? '') !== ''
+        && ($spatialObject['description'] ?? null) === '',
 
-    'the Object references the Resource by id, resolved against the Dataset-level resources' =>
-        ($presentedObject['content']['sequence_resource'] ?? '') === ($presentedResource['id'] ?? null)
-        && in_array($presentedResource['id'] ?? null, array_column($presentedObject['resources'] ?? [], 'id'), true),
+    'the first beat carries exactly a disabled back Action and an enabled next Action' =>
+        count($spatialActions) === 2
+        && ($spatialBack['availability']['state'] ?? ($spatialBack['availability'] ?? '')) === 'disabled'
+        && trim((string) ($spatialBack['availability']['reason'] ?? '')) !== ''
+        && ($spatialNext['availability'] ?? '') === 'enabled',
 
-    'the Placement names the same Object id, per canonical/placement.md' =>
-        ($presentedPlacement['content']['object'] ?? '') === ($presentedObject['id'] ?? null),
+    'each Action carries operation_invocation targeting demo.back/demo.advance with this beat\'s own id' =>
+        ($spatialBack['operation_invocation']['service'] ?? '') === 'demo.elonn'
+        && ($spatialBack['operation_invocation']['operation'] ?? '') === 'demo.back'
+        && ($spatialBack['operation_invocation']['object_id'] ?? '') === $spatialFirstObjectId
+        && ($spatialNext['operation_invocation']['operation'] ?? '') === 'demo.advance'
+        && ($spatialNext['operation_invocation']['object_id'] ?? '') === $spatialFirstObjectId,
 
-    'the presentation.sequence Resource carries required_capabilities and the full ordered step list, unaltered' =>
-        ($presentedResource['content']['required_capabilities'] ?? []) === ['spatial_ui']
-        && count($presentedResource['content']['steps'] ?? []) === $expectedStepCount,
+    'the Dataset hoists each Object\'s local Actions into its own flat top-level actions registry' =>
+        count($spatialPresent['actions'] ?? []) === 2
+        && array_reduce($spatialPresent['actions'], static fn (bool $carry, array $action): bool =>
+            $carry && ($action['target'] ?? '') === $spatialFirstObjectId && is_array($action['content']['operation_invocation'] ?? null), true),
 
-    'a beat carries no pre-known Object id, even one the member is guided to open' =>
-        $discoverFirstBeat !== []
-        && !array_key_exists('ref', $discoverFirstBeat)
-        && !array_key_exists('object_id', $discoverFirstBeat),
+    'demo.advance from the first beat returns the second beat, with back now enabled' =>
+        ($secondBeatObject['id'] ?? '') === $spatialScriptId . ':' . $spatialSteps[1]['id']
+        && (demo_action_by_id($secondBeatActions, 'back')['availability'] ?? '') === 'enabled',
 
-    'no beat carries operation_invocation -- a beat only reacts to real state, never causes it' =>
-        array_reduce(
-            (array) ($presentedResource['content']['steps'] ?? []),
-            static fn (bool $carry, array $step): bool => $carry && !array_key_exists('operation_invocation', $step),
-            true
-        ),
+    'calling demo.advance twice independently from the same beat returns the identical next beat -- stateless' =>
+        ($advanceFromFirstA['objects'][0] ?? null) === ($advanceFromFirstB['objects'][0] ?? null),
 
-    'no beat hardcodes a member-specific Object id, search result or Service response' =>
-        array_reduce(
-            (array) ($presentedResource['content']['steps'] ?? []),
-            static function (bool $carry, array $step): bool {
-                $encoded = json_encode($step) ?: '';
-                return $carry && !str_contains($encoded, 'REPLACE_WITH_REAL') && !str_contains($encoded, '"object_id"');
-            },
-            true
-        ),
+    'demo.back from the first beat stays on the first beat, not an error, back still disabled' =>
+        ($backFromFirstObject['id'] ?? '') === $spatialFirstObjectId
+        && (($backFromFirst['errors'] ?? []) === []),
 
-    'a Runtime not declaring the required capability receives demo.capability_unavailable, no content' =>
-        demo_has_error($nonSpatialCall, 'demo.capability_unavailable')
-        && ($nonSpatialCall['objects'] ?? []) === []
-        && ($nonSpatialCall['resources'] ?? []) === []
-        && ($nonSpatialCall['placements'] ?? []) === [],
+    'demo.advance from the last beat stays on the last beat, next still disabled' =>
+        ($lastBeatAgainObject['id'] ?? '') === $spatialLastObjectId
+        && ($lastBeatAgainNext['availability']['state'] ?? '') === 'disabled',
 
-    'a Call with no runtime context at all is treated as lacking the capability, not a crash' =>
-        demo_has_error($noRuntimeContextCall, 'demo.capability_unavailable'),
+    'demo.advance with an unknown object_id returns demo.beat_not_found, no content' =>
+        demo_has_error($beatNotFound, 'demo.beat_not_found')
+        && ($beatNotFound['objects'] ?? []) === [],
+
+    'a beat\'s own content never carries operation_invocation or a raw object_id field' =>
+        !array_key_exists('operation_invocation', $spatialObject['content'] ?? [])
+        && !array_key_exists('object_id', $spatialObject['content'] ?? []),
+
+    'no beat hardcodes a REPLACE_WITH_REAL placeholder anywhere' =>
+        !str_contains(json_encode($spatialSteps) ?: '', 'REPLACE_WITH_REAL')
+        && !str_contains(json_encode($webSteps) ?: '', 'REPLACE_WITH_REAL'),
+
+    'the web script drops the two Full Space/marker beats and the welcome beats\' spatial fields' =>
+        !in_array('beat.geo_invite_full_space', array_column($webSteps, 'id'), true)
+        && !in_array('beat.geo_explore_markers', array_column($webSteps, 'id'), true)
+        && !array_key_exists('target', $webSteps[0])
+        && array_key_exists('target', $spatialSteps[0]),
 
     'Unsupported operation returns Dataset.errors' => demo_has_error($unsupportedOperation, 'demo.unsupported_operation'),
     'Missing Call.id returns Dataset.errors' => demo_has_error($missingId, 'call.id_required'),
@@ -140,9 +206,9 @@ $checks = [
     'Demo /metrics returns a Service-Metrics Snapshot for admin.elonn' => ($authenticatedMetrics['contract_version'] ?? '') === '1.0'
         && ($authenticatedMetrics['service'] ?? '') === 'demo.elonn',
 
-    'Demo Call response does not use protocol wrapper fields' => !array_key_exists('status', $spatialCall)
-        && !array_key_exists('steps', $spatialCall)
-        && !array_key_exists('sequence', $spatialCall),
+    'Demo Call response does not use protocol wrapper fields' => !array_key_exists('status', $spatialPresent)
+        && !array_key_exists('steps', $spatialPresent)
+        && !array_key_exists('sequence', $spatialPresent),
 
     'Demo registers canonical call route' => str_contains($application, "'/demo/call'"),
     'Demo publishes a legacy service descriptor' => str_contains($application, "'/descriptor'")
@@ -153,15 +219,18 @@ $checks = [
         && ($publication['contract']['json'] ?? '') === 'https://demo.elonn.com/demo.json'
         && !array_key_exists('endpoints', is_array($publication) ? $publication : [])
         && !array_key_exists('errors', is_array($publication) ? $publication : []),
-    'Demo publishes a matching Service Contract' => ($contract['service']['id'] ?? '') === 'demo.elonn'
+    'Demo publishes a matching Service Contract with all three operations' => ($contract['service']['id'] ?? '') === 'demo.elonn'
         && ($contract['contract']['revision'] ?? null) === ($publication['contract']['revision'] ?? null)
         && ($contract['endpoints'][0]['id'] ?? '') === 'demo.call'
         && ($contract['endpoints'][0]['path'] ?? '') === '/demo/call'
-        && ($presentOperation['id'] ?? '') === 'demo.present'
         && ($presentOperation['model_selectable'] ?? null) === true
         && ($presentOperation['arguments'] ?? null) === []
+        && ($advanceOperation['model_selectable'] ?? null) === false
+        && ($advanceOperation['arguments']['object_id']['source'] ?? '') === 'context'
+        && ($advanceOperation['arguments']['object_id']['context_key'] ?? '') === 'object_id'
+        && ($backOperation['model_selectable'] ?? null) === false
         && in_array('conductor.elonn', $contract['endpoints'][0]['authorization'] ?? [], true),
-    'demo.json declares all four canonical text fields, with type and meaning, for the Object structure it defines (Resource has no such requirement, per canonical/resource.md)' =>
+    'demo.json declares all four canonical text fields, with type and meaning, for the Object structure it defines' =>
         array_reduce(
             ['demo.presentation object'],
             static function (bool $carry, string $key) use ($contract): bool {
@@ -175,8 +244,7 @@ $checks = [
                 return $carry;
             },
             true
-        )
-        && is_string($contract['structures']['service']['presentation.sequence Resource'] ?? null),
+        ),
 ];
 
 $failed = 0;
@@ -188,14 +256,29 @@ foreach ($checks as $label => $passed) {
 exit($failed === 0 ? 0 : 1);
 
 /**
- * @param array<string, mixed> $resource
+ * @param array<int, array<string, mixed>> $operations
  * @return array<string, mixed>
  */
-function demo_first_step(array $resource, string $stepId): array
+function demo_operation(array $operations, string $id): array
 {
-    foreach (($resource['content']['steps'] ?? []) as $step) {
-        if (is_array($step) && ($step['id'] ?? '') === $stepId) {
-            return $step;
+    foreach ($operations as $operation) {
+        if (($operation['id'] ?? '') === $id) {
+            return $operation;
+        }
+    }
+
+    return [];
+}
+
+/**
+ * @param array<int, array<string, mixed>> $actions
+ * @return array<string, mixed>
+ */
+function demo_action_by_id(array $actions, string $id): array
+{
+    foreach ($actions as $action) {
+        if (($action['id'] ?? '') === $id) {
+            return $action;
         }
     }
 

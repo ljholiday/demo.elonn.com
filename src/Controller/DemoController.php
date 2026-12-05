@@ -7,6 +7,8 @@ namespace App\Controller;
 use App\Http\Request;
 use App\Http\Response;
 use App\Security\ServiceAuthenticator;
+use App\Sequence\GuidedWalkthrough;
+use App\Sequence\GuidedWalkthroughWeb;
 use App\Sequence\SequenceRepository;
 use Throwable;
 
@@ -67,7 +69,8 @@ final class DemoController
             ], 401);
         }
 
-        $sequence = $this->sequenceRepository->guidedWalkthrough();
+        $spatialSteps = GuidedWalkthrough::steps();
+        $webSteps = GuidedWalkthroughWeb::steps();
 
         return Response::json([
             'component' => 'demo.elonn',
@@ -77,13 +80,14 @@ final class DemoController
             'health' => [
                 'state' => 'healthy',
                 'checks' => [
-                    ['name' => 'sequence_fixture', 'state' => 'healthy', 'detail' => count((array) $sequence['steps']) . ' steps loaded.'],
+                    ['name' => 'spatial_script', 'state' => 'healthy', 'detail' => count($spatialSteps) . ' beats loaded.'],
+                    ['name' => 'web_script', 'state' => 'healthy', 'detail' => count($webSteps) . ' beats loaded.'],
                 ],
             ],
             'configuration' => [
                 'inspectable' => [
-                    'sequence_id' => (string) $sequence['id'],
-                    'required_capabilities' => $sequence['required_capabilities'],
+                    'spatial_script_id' => GuidedWalkthrough::id(),
+                    'web_script_id' => GuidedWalkthroughWeb::id(),
                 ],
                 'mutable' => [],
             ],
@@ -143,13 +147,15 @@ final class DemoController
 
         return match ($operation) {
             'demo.present' => Response::json($this->presentDataset($call)),
+            'demo.advance' => Response::json($this->advanceDataset($call, 1)),
+            'demo.back' => Response::json($this->advanceDataset($call, -1)),
             default => Response::json($this->dataset([], [], [], [], [], [
-                $this->error('demo.unsupported_operation', 'Demo supports operation demo.present.'),
+                $this->error('demo.unsupported_operation', 'Demo supports operations demo.present, demo.advance, and demo.back.'),
             ], ['service' => 'demo', 'operation' => $operation])),
         };
     }
 
-    // -- demo.present ---------------------------------------------------------
+    // -- demo.present / demo.advance / demo.back -----------------------------
 
     /**
      * @param array<string, mixed> $call
@@ -157,47 +163,102 @@ final class DemoController
      */
     private function presentDataset(array $call): array
     {
-        $sequence = $this->sequenceRepository->guidedWalkthrough();
-        $requiredCapabilities = (array) $sequence['required_capabilities'];
+        $script = $this->sequenceRepository->scriptForRuntime($this->callCapabilities($call));
 
-        if (!$this->runtimeHasCapabilities($call, $requiredCapabilities)) {
+        return $this->beatDataset($call, $script, 0);
+    }
+
+    /**
+     * Stateless by construction: the beat to move to is computed purely from the Call's own
+     * `object_id` (the beat the member is currently looking at, forwarded the same way
+     * social.elonn.local's social.event.rsvp already gets its object_id -- Conductor's
+     * ServicePlanner resolves a `context`-sourced argument from the dispatched Action's own
+     * operation_invocation.object_id) and the capability-selected script's own fixed order.
+     * Demo keeps no record of which beat any member was on.
+     *
+     * @param array<string, mixed> $call
+     * @return array<string, mixed>
+     */
+    private function advanceDataset(array $call, int $direction): array
+    {
+        $script = $this->sequenceRepository->scriptForRuntime($this->callCapabilities($call));
+        $objectId = (string) ($call['content']['object_id'] ?? '');
+        $beatId = $this->localBeatId($objectId, $script['id']);
+        $position = $beatId === null ? null : $this->sequenceRepository->positionOf($script['steps'], $beatId);
+
+        if ($position === null) {
             return $this->dataset([], [], [], [], [], [
                 $this->error(
-                    'demo.capability_unavailable',
-                    'This demonstration requires Runtime capabilities not declared on this Call: '
-                        . implode(', ', $requiredCapabilities) . '.'
+                    'demo.beat_not_found',
+                    'The referenced beat is not part of the current demonstration.'
                 ),
             ], [
                 'service' => 'demo',
-                'operation' => 'demo.present',
+                'operation' => $direction > 0 ? 'demo.advance' : 'demo.back',
                 'call_id' => (string) ($call['id'] ?? ''),
             ]);
         }
 
-        $objectId = (string) $sequence['id'];
-        $resourceId = $objectId . ':sequence';
+        return $this->beatDataset($call, $script, $position + $direction);
+    }
+
+    /**
+     * Builds the Dataset for one beat Object -- the whole of what this demonstration ever
+     * returns, present/advance/back alike. `next`/`back` are ordinary Actions on that Object
+     * (dev.elonn canonical/action.md), disabled with a reason at either end of the script;
+     * ActionLines/actionLinks already render a disabled Action correctly with no Runtime change.
+     *
+     * @param array<string, mixed> $call
+     * @param array{id: string, steps: list<array<string, mixed>>} $script
+     * @return array<string, mixed>
+     */
+    private function beatDataset(array $call, array $script, int $index): array
+    {
+        $steps = $script['steps'];
+        $count = count($steps);
+        $index = max(0, min($index, $count - 1));
+        $beat = $steps[$index];
+
+        $objectId = $script['id'] . ':' . (string) $beat['id'];
+
+        $actions = [
+            $this->beatAction(
+                'back',
+                'Back',
+                'demo.back',
+                $objectId,
+                $index > 0 ? 'enabled' : 'disabled',
+                $index > 0 ? '' : 'This is the first beat.'
+            ),
+            $this->beatAction(
+                'next',
+                'Next',
+                'demo.advance',
+                $objectId,
+                $index < $count - 1 ? 'enabled' : 'disabled',
+                $index < $count - 1 ? '' : 'This is the last beat.'
+            ),
+        ];
+
+        $content = array_filter([
+            'narration' => $beat['narration'] ?? null,
+            'suggested_prompt' => $beat['suggested_prompt'] ?? null,
+            'target' => $beat['target'] ?? null,
+            'frame' => $beat['frame'] ?? null,
+            'position' => $beat['position'] ?? null,
+            'animation' => $beat['animation'] ?? null,
+        ], static fn (mixed $value): bool => $value !== null);
 
         $object = [
             'id' => $objectId,
             'type' => 'demo.presentation',
             'title' => 'Guided Walkthrough',
             'name' => '',
-            'summary' => 'A guided walkthrough of Elonn on Android XR.',
+            'summary' => 'A guided walkthrough of Elonn.',
             'description' => '',
-            'content' => [
-                'sequence_resource' => $resourceId,
-            ],
-            'resources' => [['id' => $resourceId]],
-            'actions' => ['local' => [], 'inbound' => [], 'outbound' => []],
-        ];
-
-        $resource = [
-            'id' => $resourceId,
-            'type' => 'presentation.sequence',
-            'content' => [
-                'required_capabilities' => $requiredCapabilities,
-                'steps' => $sequence['steps'],
-            ],
+            'content' => $content,
+            'resources' => [],
+            'actions' => ['local' => $actions, 'inbound' => [], 'outbound' => []],
         ];
 
         $placement = [
@@ -206,11 +267,88 @@ final class DemoController
             'content' => ['object' => $objectId],
         ];
 
-        return $this->dataset([$object], [], [], [], [$resource], [], [
-            'service' => 'demo',
-            'operation' => 'demo.present',
-            'call_id' => (string) ($call['id'] ?? ''),
-        ], [$placement]);
+        return $this->dataset(
+            [$object],
+            $this->datasetActions([$object]),
+            [],
+            [],
+            [],
+            [],
+            [
+                'service' => 'demo',
+                'operation' => (string) ($call['content']['operation'] ?? ''),
+                'call_id' => (string) ($call['id'] ?? ''),
+            ],
+            [$placement]
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function beatAction(string $id, string $label, string $operation, string $objectId, string $state, string $reason): array
+    {
+        return [
+            'id' => $id,
+            'type' => 'advance_demo',
+            'label' => $label,
+            'operation_invocation' => [
+                'service' => 'demo.elonn',
+                'operation' => $operation,
+                'object_id' => $objectId,
+                'payload' => [],
+            ],
+            'availability' => $reason === '' ? $state : ['state' => $state, 'reason' => $reason],
+        ];
+    }
+
+    /**
+     * Mirrors social.elonn.local's socialDatasetActions(): hoists each Object's own
+     * actions.local into the Dataset's flat top-level actions registry a Runtime actually
+     * indexes (dev.elonn canonical/action.md; World's Composer normalises availability from
+     * here) -- not a new mechanism, the same existing idiom every Action-bearing Service uses.
+     *
+     * @param array<int, array<string, mixed>> $objects
+     * @return array<int, array<string, mixed>>
+     */
+    private function datasetActions(array $objects): array
+    {
+        $actions = [];
+        foreach ($objects as $object) {
+            foreach ((array) ($object['actions']['local'] ?? []) as $sourceAction) {
+                $invocation = $sourceAction['operation_invocation'] ?? null;
+                if (!is_array($invocation) || $invocation === []) {
+                    continue;
+                }
+                $actions[] = [
+                    'id' => 'action:' . $object['id'] . ':' . $sourceAction['id'],
+                    'type' => (string) ($sourceAction['type'] ?? 'open_object'),
+                    'target' => (string) $object['id'],
+                    'content' => [
+                        'label' => (string) ($sourceAction['label'] ?? 'Open'),
+                        'operation_invocation' => $invocation,
+                    ],
+                    'availability' => $sourceAction['availability'] ?? ['state' => 'enabled'],
+                ];
+            }
+        }
+
+        return $actions;
+    }
+
+    /**
+     * Strips a script's own id prefix off a beat Object id to recover the beat's local id
+     * (SequenceRepository::positionOf() looks beats up by that local id) -- null when the given
+     * Object id does not belong to this script at all.
+     */
+    private function localBeatId(string $objectId, string $scriptId): ?string
+    {
+        $prefix = $scriptId . ':';
+        if (!str_starts_with($objectId, $prefix)) {
+            return null;
+        }
+
+        return substr($objectId, strlen($prefix));
     }
 
     /**
@@ -219,21 +357,14 @@ final class DemoController
      * it here is ordinary Service-side domain logic, not a Conductor/World extension.
      *
      * @param array<string, mixed> $call
-     * @param list<string> $required
+     * @return array<string, mixed>
      */
-    private function runtimeHasCapabilities(array $call, array $required): bool
+    private function callCapabilities(array $call): array
     {
         $context = is_array($call['context'] ?? null) ? $call['context'] : [];
         $runtime = is_array($context['runtime'] ?? null) ? $context['runtime'] : [];
-        $capabilities = is_array($runtime['capabilities'] ?? null) ? $runtime['capabilities'] : [];
 
-        foreach ($required as $capability) {
-            if (($capabilities[$capability] ?? false) !== true) {
-                return false;
-            }
-        }
-
-        return true;
+        return is_array($runtime['capabilities'] ?? null) ? $runtime['capabilities'] : [];
     }
 
     /**
@@ -258,8 +389,8 @@ final class DemoController
 
         $content = (array) $call['content'];
         $operation = (string) ($content['operation'] ?? '');
-        if ($operation !== 'demo.present') {
-            $errors[] = $this->error('demo.unsupported_operation', 'Demo supports operation demo.present.');
+        if (!in_array($operation, ['demo.present', 'demo.advance', 'demo.back'], true)) {
+            $errors[] = $this->error('demo.unsupported_operation', 'Demo supports operations demo.present, demo.advance, and demo.back.');
         }
 
         return $errors;
@@ -331,7 +462,7 @@ final class DemoController
 
         return match ($code) {
             'demo.unsupported_operation' => 'unsupported',
-            'demo.capability_unavailable' => 'unsupported',
+            'demo.beat_not_found' => 'processing',
             'demo.service_auth_failed' => 'auth',
             default => 'processing',
         };

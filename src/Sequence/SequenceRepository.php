@@ -5,18 +5,36 @@ declare(strict_types=1);
 namespace App\Sequence;
 
 /**
- * Serves exactly one fixed demonstration. No persistence, no selection among several --
- * static fixture content, same as GuidedWalkthrough itself. A second demonstration is
- * additional content here, not a Runtime change.
+ * Selects the beat list matching the calling Runtime's declared capabilities, and locates a
+ * beat's position within either list by id. Both scripts remain static fixture content -- no
+ * persistence, no selection state kept here between calls.
  */
 final class SequenceRepository
 {
-    public function guidedWalkthrough(): array
+    /**
+     * @param array<string, mixed> $capabilities
+     * @return array{id: string, steps: list<array<string, mixed>>}
+     */
+    public function scriptForRuntime(array $capabilities): array
     {
-        return [
-            'id' => GuidedWalkthrough::id(),
-            'required_capabilities' => GuidedWalkthrough::requiredCapabilities(),
-            'steps' => GuidedWalkthrough::steps(),
-        ];
+        $class = ($capabilities['spatial_ui'] ?? false) === true
+            ? GuidedWalkthrough::class
+            : GuidedWalkthroughWeb::class;
+
+        return ['id' => $class::id(), 'steps' => $class::steps()];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $steps
+     */
+    public function positionOf(array $steps, string $beatId): ?int
+    {
+        foreach ($steps as $index => $step) {
+            if ((string) ($step['id'] ?? '') === $beatId) {
+                return $index;
+            }
+        }
+
+        return null;
     }
 }

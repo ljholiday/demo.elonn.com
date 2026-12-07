@@ -153,14 +153,17 @@ $checks = [
         && ($spatialObject['summary'] ?? null) === ''
         && ($spatialObject['description'] ?? null) === '',
 
-    "the beat's own content.body places Back then Next before its narration paragraph, in that order -- "
-        . 'the one way a Service controls Actions-before-content without any Runtime deciding it '
-        . '(dev.elonn canonical/object.md, Content body)' =>
-        count($spatialObject['content']['body'] ?? []) === 3
-        && ($spatialObject['content']['body'][0] ?? null) === ['node' => 'action', 'action_id' => $spatialFirstObjectId . ':back']
-        && ($spatialObject['content']['body'][1] ?? null) === ['node' => 'action', 'action_id' => $spatialFirstObjectId . ':next']
-        && ($spatialObject['content']['body'][2]['node'] ?? '') === 'paragraph'
-        && trim((string) ($spatialObject['content']['body'][2]['text'] ?? '')) !== '',
+    "the beat's own content.body places a Back/Next group before its narration paragraph, in that "
+        . 'order -- the one way a Service controls Actions-before-content without any Runtime '
+        . 'deciding it (dev.elonn canonical/object.md, Content body), grouped side by side via the '
+        . "group node's own presentation.layout (dev.elonn canonical/object.md, Content presentation)" =>
+        count($spatialObject['content']['body'] ?? []) === 2
+        && ($spatialObject['content']['body'][0]['node'] ?? '') === 'group'
+        && ($spatialObject['content']['body'][0]['presentation'] ?? null) === ['layout' => 'row']
+        && ($spatialObject['content']['body'][0]['content'][0] ?? null) === ['node' => 'action', 'action_id' => $spatialFirstObjectId . ':back']
+        && ($spatialObject['content']['body'][0]['content'][1] ?? null) === ['node' => 'action', 'action_id' => $spatialFirstObjectId . ':next']
+        && ($spatialObject['content']['body'][1]['node'] ?? '') === 'paragraph'
+        && trim((string) ($spatialObject['content']['body'][1]['text'] ?? '')) !== '',
 
     'the first beat carries exactly a disabled back Action and an enabled next Action' =>
         count($spatialActions) === 2

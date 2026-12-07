@@ -260,14 +260,24 @@ final class DemoController
             // Every Runtime renders a canonical summary before content.body unconditionally
             // (decision.summary_is_descriptive_not_a_content_excerpt_20261024 -- confirmed in
             // both web.elonn.local's openedObjectBody() and androidxr.elonn.app's
-            // SingleObjectBody()): summary is never body's own first node. Back/Next belong in
-            // a row above this beat's narration (not below it, where that convention would
-            // otherwise always place them), so body places them explicitly, itself, in exactly
-            // that order (dev.elonn canonical/object.md, Content body) -- the one way a
-            // Service controls its own layout without a Runtime ever inferring it.
+            // SingleObjectBody()): summary is never body's own first node. Back/Next belong
+            // above this beat's narration (not below it, where that convention would otherwise
+            // always place them), so body places them explicitly, itself, in exactly that order
+            // (dev.elonn canonical/object.md, Content body) -- the one way a Service controls
+            // its own order without a Runtime ever inferring it. They are grouped side by side,
+            // not just adjacent in sequence, via the group node's own `presentation.layout`
+            // (dev.elonn canonical/object.md, Content presentation) -- a Runtime that recognizes
+            // `layout` renders them in a row; one that does not falls back to its own default
+            // and still renders both, in the same order, just not side by side.
             'body' => [
-                ['node' => 'action', 'action_id' => $objectId . ':back'],
-                ['node' => 'action', 'action_id' => $objectId . ':next'],
+                [
+                    'node' => 'group',
+                    'presentation' => ['layout' => 'row'],
+                    'content' => [
+                        ['node' => 'action', 'action_id' => $objectId . ':back'],
+                        ['node' => 'action', 'action_id' => $objectId . ':next'],
+                    ],
+                ],
                 ['node' => 'paragraph', 'text' => $narrationText],
             ],
         ], static fn (mixed $value): bool => $value !== null);

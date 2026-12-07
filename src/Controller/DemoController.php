@@ -248,6 +248,8 @@ final class DemoController
             ),
         ];
 
+        $narrationText = (string) ($beat['narration']['text'] ?? 'A guided walkthrough of Elonn.');
+
         $content = array_filter([
             'narration' => $beat['narration'] ?? null,
             'suggested_prompt' => $beat['suggested_prompt'] ?? null,
@@ -255,6 +257,19 @@ final class DemoController
             'frame' => $beat['frame'] ?? null,
             'position' => $beat['position'] ?? null,
             'animation' => $beat['animation'] ?? null,
+            // Every Runtime renders a canonical summary before content.body unconditionally
+            // (decision.summary_is_descriptive_not_a_content_excerpt_20261024 -- confirmed in
+            // both web.elonn.local's openedObjectBody() and androidxr.elonn.app's
+            // SingleObjectBody()): summary is never body's own first node. Back/Next belong in
+            // a row above this beat's narration (not below it, where that convention would
+            // otherwise always place them), so body places them explicitly, itself, in exactly
+            // that order (dev.elonn canonical/object.md, Content body) -- the one way a
+            // Service controls its own layout without a Runtime ever inferring it.
+            'body' => [
+                ['node' => 'action', 'action_id' => $objectId . ':back'],
+                ['node' => 'action', 'action_id' => $objectId . ':next'],
+                ['node' => 'paragraph', 'text' => $narrationText],
+            ],
         ], static fn (mixed $value): bool => $value !== null);
 
         $object = [
@@ -262,11 +277,11 @@ final class DemoController
             'type' => 'demo.presentation',
             'title' => 'Guided Walkthrough',
             'name' => '',
-            // The canonical summary field IS this beat's own narration text -- the Runtime's
-            // already-generic Object rendering (summary.isNotBlank()) shows it with no
-            // demo-specific Runtime code at all; content.narration keeps text+language together
-            // for whichever Runtime also speaks it aloud.
-            'summary' => (string) ($beat['narration']['text'] ?? 'A guided walkthrough of Elonn.'),
+            // The narration text now lives in content.body (above), not summary -- summary
+            // would otherwise always render before it (see the comment on 'body' above),
+            // defeating the point. content.narration keeps text+language together for
+            // whichever Runtime also speaks it aloud, unaffected by this.
+            'summary' => '',
             'description' => '',
             'content' => $content,
             'resources' => [],

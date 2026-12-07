@@ -141,11 +141,26 @@ $checks = [
         ($noRuntimeContextCall['objects'][0]['id'] ?? '') === $webFirstObjectId
         && ($noRuntimeContextCall['errors'] ?? null) === [],
 
+    // summary is legitimately blank here (object.md, Canonical text fields: "empty allowed,
+    // absence is the violation") -- the narration text that used to duplicate into summary now
+    // lives only in content.body, placed after this beat's own Back/Next action nodes, since
+    // every Runtime renders a canonical summary before content.body unconditionally
+    // (decision.summary_is_descriptive_not_a_content_excerpt_20261024), which would otherwise
+    // always put the stale/old copy of this text above the actions regardless of body's order.
     'the demo.presentation Object declares all four canonical text fields independently at the top level' =>
         is_string($spatialObject['title'] ?? null) && ($spatialObject['title'] ?? '') !== ''
         && ($spatialObject['name'] ?? null) === ''
-        && is_string($spatialObject['summary'] ?? null) && ($spatialObject['summary'] ?? '') !== ''
+        && ($spatialObject['summary'] ?? null) === ''
         && ($spatialObject['description'] ?? null) === '',
+
+    "the beat's own content.body places Back then Next before its narration paragraph, in that order -- "
+        . 'the one way a Service controls Actions-before-content without any Runtime deciding it '
+        . '(dev.elonn canonical/object.md, Content body)' =>
+        count($spatialObject['content']['body'] ?? []) === 3
+        && ($spatialObject['content']['body'][0] ?? null) === ['node' => 'action', 'action_id' => $spatialFirstObjectId . ':back']
+        && ($spatialObject['content']['body'][1] ?? null) === ['node' => 'action', 'action_id' => $spatialFirstObjectId . ':next']
+        && ($spatialObject['content']['body'][2]['node'] ?? '') === 'paragraph'
+        && trim((string) ($spatialObject['content']['body'][2]['text'] ?? '')) !== '',
 
     'the first beat carries exactly a disabled back Action and an enabled next Action' =>
         count($spatialActions) === 2

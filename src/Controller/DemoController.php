@@ -296,7 +296,16 @@ final class DemoController
 
         return $this->dataset(
             [$object],
-            $this->datasetActions([$object]),
+            // Nothing to hoist to the Dataset's flat top-level actions registry: $object
+            // already carries its own Back/Next nested directly (action.md, Containment), the
+            // same ids content.body's own action nodes above reference. A second, hoisted copy
+            // here (demo.elonn's own former datasetActions(), since removed) had a different id
+            // (the 'action:' . object id . ':' . action id scheme) from the original, so
+            // World's withActionsNestedOnTargets() never recognised it as the same Action and
+            // folded it back onto the Object's own actions a second time -- a real, live
+            // duplicate Back/Next once Composer::withActionsPlacedInBody() started placing
+            // every one of an Object's actions in body.
+            [],
             [],
             [],
             [],
@@ -334,39 +343,6 @@ final class DemoController
         ];
     }
 
-    /**
-     * Mirrors social.elonn.local's socialDatasetActions(): hoists each Object's own
-     * actions.local into the Dataset's flat top-level actions registry a Runtime actually
-     * indexes (dev.elonn canonical/action.md; World's Composer normalises availability from
-     * here) -- not a new mechanism, the same existing idiom every Action-bearing Service uses.
-     *
-     * @param array<int, array<string, mixed>> $objects
-     * @return array<int, array<string, mixed>>
-     */
-    private function datasetActions(array $objects): array
-    {
-        $actions = [];
-        foreach ($objects as $object) {
-            foreach ((array) ($object['actions'] ?? []) as $sourceAction) {
-                $invocation = $sourceAction['operation_invocation'] ?? null;
-                if (!is_array($invocation) || $invocation === []) {
-                    continue;
-                }
-                $actions[] = [
-                    'id' => 'action:' . $object['id'] . ':' . $sourceAction['id'],
-                    'type' => (string) ($sourceAction['type'] ?? 'open_object'),
-                    'target' => (string) $object['id'],
-                    'content' => [
-                        'label' => (string) ($sourceAction['label'] ?? 'Open'),
-                        'operation_invocation' => $invocation,
-                    ],
-                    'availability' => $sourceAction['availability'] ?? ['state' => 'enabled'],
-                ];
-            }
-        }
-
-        return $actions;
-    }
 
     /**
      * Strips a script's own id prefix off a beat Object id to recover the beat's local id

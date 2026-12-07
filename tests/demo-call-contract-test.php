@@ -175,10 +175,15 @@ $checks = [
         && ($spatialNext['operation_invocation']['operation'] ?? '') === 'demo.advance'
         && ($spatialNext['operation_invocation']['object_id'] ?? '') === $spatialFirstObjectId,
 
-    'the Dataset hoists each Object\'s local Actions into its own flat top-level actions registry' =>
-        count($spatialPresent['actions'] ?? []) === 2
-        && array_reduce($spatialPresent['actions'], static fn (bool $carry, array $action): bool =>
-            $carry && ($action['target'] ?? '') === $spatialFirstObjectId && is_array($action['content']['operation_invocation'] ?? null), true),
+    // A second, hoisted copy of Back/Next on the Dataset's flat top-level actions registry
+    // (demo.elonn's own former datasetActions()) carried a different id from the Object's own
+    // nested originals, so World's withActionsNestedOnTargets() never recognised it as the same
+    // Action and folded it back onto the Object a second time -- a live, visible duplicate
+    // Back/Next once Composer::withActionsPlacedInBody() started placing every one of an
+    // Object's actions in body. The beat Object already nests its own Actions directly
+    // (action.md, Containment); there is nothing left to hoist.
+    'the Dataset carries no top-level actions registry -- the beat Object already nests its own' =>
+        ($spatialPresent['actions'] ?? null) === [],
 
     'demo.advance from the first beat returns the second beat, with back now enabled' =>
         ($secondBeatObject['id'] ?? '') === $secondBeatObjectId

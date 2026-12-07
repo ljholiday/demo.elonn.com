@@ -262,7 +262,7 @@ final class DemoController
             'description' => '',
             'content' => $content,
             'resources' => [],
-            'actions' => ['local' => $actions, 'inbound' => [], 'outbound' => []],
+            'actions' => $actions,
         ];
 
         $placement = [
@@ -324,7 +324,7 @@ final class DemoController
     {
         $actions = [];
         foreach ($objects as $object) {
-            foreach ((array) ($object['actions']['local'] ?? []) as $sourceAction) {
+            foreach ((array) ($object['actions'] ?? []) as $sourceAction) {
                 $invocation = $sourceAction['operation_invocation'] ?? null;
                 if (!is_array($invocation) || $invocation === []) {
                     continue;

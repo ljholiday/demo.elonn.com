@@ -109,17 +109,17 @@ $advanceOperation = demo_operation($operations, 'demo.advance');
 $backOperation = demo_operation($operations, 'demo.back');
 
 $spatialObject = $spatialPresent['objects'][0] ?? [];
-$spatialActions = $spatialObject['actions']['local'] ?? [];
+$spatialActions = $spatialObject['actions'] ?? [];
 $spatialBack = demo_action_by_id($spatialActions, 'back');
 $spatialNext = demo_action_by_id($spatialActions, 'next');
 
 $webObject = $webPresent['objects'][0] ?? [];
 
 $secondBeatObject = $advanceFromFirstA['objects'][0] ?? [];
-$secondBeatActions = $secondBeatObject['actions']['local'] ?? [];
+$secondBeatActions = $secondBeatObject['actions'] ?? [];
 
 $lastBeatAgainObject = $advancePastLast['objects'][0] ?? [];
-$lastBeatAgainNext = demo_action_by_id($lastBeatAgainObject['actions']['local'] ?? [], 'next');
+$lastBeatAgainNext = demo_action_by_id($lastBeatAgainObject['actions'] ?? [], 'next');
 
 $backFromFirstObject = $backFromFirst['objects'][0] ?? [];
 

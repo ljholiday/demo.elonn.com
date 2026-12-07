@@ -207,6 +207,14 @@ final class DemoController
      * returns, present/advance/back alike. `next`/`back` are ordinary Actions on that Object
      * (dev.elonn canonical/action.md), disabled with a reason at either end of the script;
      * ActionLines/actionLinks already render a disabled Action correctly with no Runtime change.
+     * Each Action's own id is scoped to this beat's objectId (action.md: "Every Action has a
+     * unique identifier within a Dataset", not merely within its own Object) -- a prior beat's
+     * Object stays in the member's growing Carry Dataset after an in-place demo.advance/demo.back
+     * (World never discards a superseded beat, each one being a distinct Object id), so a bare
+     * literal id like `back` repeated across beats collided in every Runtime's dataset-wide
+     * Action index: whichever beat Object was indexed last silently overwrote every other beat's
+     * same-named Action, surfacing live as a stale disabled-Back reason and Next/Back dispatching
+     * against the wrong beat.
      *
      * @param array<string, mixed> $call
      * @param array{id: string, steps: list<array<string, mixed>>} $script
@@ -223,7 +231,7 @@ final class DemoController
 
         $actions = [
             $this->beatAction(
-                'back',
+                $objectId . ':back',
                 'Back',
                 'demo.back',
                 $objectId,
@@ -231,7 +239,7 @@ final class DemoController
                 $index > 0 ? '' : 'This is the first beat.'
             ),
             $this->beatAction(
-                'next',
+                $objectId . ':next',
                 'Next',
                 'demo.advance',
                 $objectId,

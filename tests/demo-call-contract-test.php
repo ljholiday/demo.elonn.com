@@ -110,16 +110,17 @@ $backOperation = demo_operation($operations, 'demo.back');
 
 $spatialObject = $spatialPresent['objects'][0] ?? [];
 $spatialActions = $spatialObject['actions'] ?? [];
-$spatialBack = demo_action_by_id($spatialActions, 'back');
-$spatialNext = demo_action_by_id($spatialActions, 'next');
+$spatialBack = demo_action_by_id($spatialActions, $spatialFirstObjectId . ':back');
+$spatialNext = demo_action_by_id($spatialActions, $spatialFirstObjectId . ':next');
 
 $webObject = $webPresent['objects'][0] ?? [];
 
+$secondBeatObjectId = $spatialScriptId . ':' . $spatialSteps[1]['id'];
 $secondBeatObject = $advanceFromFirstA['objects'][0] ?? [];
 $secondBeatActions = $secondBeatObject['actions'] ?? [];
 
 $lastBeatAgainObject = $advancePastLast['objects'][0] ?? [];
-$lastBeatAgainNext = demo_action_by_id($lastBeatAgainObject['actions'] ?? [], 'next');
+$lastBeatAgainNext = demo_action_by_id($lastBeatAgainObject['actions'] ?? [], $spatialLastObjectId . ':next');
 
 $backFromFirstObject = $backFromFirst['objects'][0] ?? [];
 
@@ -165,8 +166,15 @@ $checks = [
             $carry && ($action['target'] ?? '') === $spatialFirstObjectId && is_array($action['content']['operation_invocation'] ?? null), true),
 
     'demo.advance from the first beat returns the second beat, with back now enabled' =>
-        ($secondBeatObject['id'] ?? '') === $spatialScriptId . ':' . $spatialSteps[1]['id']
-        && (demo_action_by_id($secondBeatActions, 'back')['availability'] ?? '') === 'enabled',
+        ($secondBeatObject['id'] ?? '') === $secondBeatObjectId
+        && (demo_action_by_id($secondBeatActions, $secondBeatObjectId . ':back')['availability'] ?? '') === 'enabled',
+
+    'the first and second beats\' back/next Actions carry different ids -- a Runtime\'s dataset-wide '
+        . 'Action index (action.md: unique within a Dataset) must never let one beat\'s Action silently '
+        . 'overwrite another\'s once both Objects are present in the same Carry Dataset' =>
+        ($spatialBack['id'] ?? '') !== '' && ($spatialNext['id'] ?? '') !== ''
+        && ($spatialBack['id'] ?? '') !== (demo_action_by_id($secondBeatActions, $secondBeatObjectId . ':back')['id'] ?? '')
+        && ($spatialNext['id'] ?? '') !== (demo_action_by_id($secondBeatActions, $secondBeatObjectId . ':next')['id'] ?? ''),
 
     'calling demo.advance twice independently from the same beat returns the identical next beat -- stateless' =>
         ($advanceFromFirstA['objects'][0] ?? null) === ($advanceFromFirstB['objects'][0] ?? null),

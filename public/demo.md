@@ -2,8 +2,8 @@
 
 Demo is Elonn's demonstration-presentation Service.
 
-It accepts authenticated canonical Calls from Conductor and returns the guided-walkthrough
-demonstration one beat at a time: a single `demo.presentation` Object carrying that beat's own
+It accepts authenticated canonical Calls from Conductor and returns one of its demonstration
+scripts one beat at a time: a single `demo.presentation` Object carrying that beat's own
 presentation primitives, plus `back`/`next` Actions that move to the adjacent beat. Demo owns
 demonstration content, progression, and per-Runtime script selection only; executing a beat --
 spatial placement, animation, narration -- is entirely the Runtime's own native responsibility,
@@ -11,12 +11,17 @@ exercised through the same generic Action-rendering/dispatch path every other Se
 already use. A beat only reacts to the kind of thing the member actually did; it never
 hardcodes which Object, search result, or Service response that was.
 
+Demo currently owns two scripts, each with a spatial and a flat variant: the **guided
+walkthrough** (`demo.present`) and the **investor pitch** (`demo.present_investor_pitch`). The
+investor pitch's narrative content -- market, traction, team, ask -- is draft placeholder
+content for a separate pitch-deck project, not Elonn's actual investor materials.
+
 ## Contract
 
 - Service id: `demo.elonn`
 - Domain: `demonstration`
-- Revision: `3`
-- Published: `2026-12-05T00:00:00Z`
+- Revision: `4`
+- Published: `2026-12-07T00:00:00Z`
 - Canonical JSON: `https://demo.elonn.com/demo.json`
 - Service Publication: `https://demo.elonn.com/demo-publication.json`
 
@@ -24,16 +29,18 @@ hardcodes which Object, search result, or Service response that was.
 
 - Service: `demo.elonn`
 - Endpoint: `POST /demo/call`
-- Operations: `demo.present`, `demo.advance`, `demo.back`
+- Operations: `demo.present`, `demo.present_investor_pitch`, `demo.advance`, `demo.back`
 - Request structure: `Call`
 - Response structure: `Dataset`
 - Authentication: Elonn service authentication
 - Authorized callers: `conductor.elonn`
 
-`demo.present` takes no arguments and is Model-selectable: a member may ask "show me the Elonn
-demo" or "introduce me to Elonn" and Conductor resolves it directly, through the same semantic
-selection every other Model-selectable operation uses. The Service Dashboard remains an optional
-discovery/navigation surface, never a prerequisite for invocation.
+`demo.present` and `demo.present_investor_pitch` each take no arguments and are Model-selectable:
+a member may ask "show me the Elonn demo" / "introduce me to Elonn" for the walkthrough, or
+"pitch me on Elonn" / "show me the investor pitch" for the pitch, and Conductor resolves either
+directly, through the same semantic selection every other Model-selectable operation uses. The
+Service Dashboard remains an optional discovery/navigation surface, never a prerequisite for
+invocation.
 
 `demo.advance` and `demo.back` are not Model-selectable -- they are reached only by pressing a
 beat's own `next`/`back` Action. Each takes one argument, `object_id` (`source: context`,
@@ -44,11 +51,16 @@ beat's own `next`/`back` Action. Each takes one argument, `object_id` (`source: 
 ## Per-Runtime script selection
 
 Every Call Conductor sends to a Service already carries the originating Runtime's declared
-capabilities, forwarded from `context.runtime.capabilities`. All three operations read it, every
-time, to pick a script (`SequenceRepository::scriptForRuntime()`): the spatial-capable script
-when `spatial_ui` is declared true, the flat-screen script otherwise. `demo.advance`/`demo.back`
-then locate the given beat by id within that script's own fixed order and return the adjacent
-one -- a pure function of (`object_id`, capabilities). Demo keeps no record of which beat any
+capabilities, forwarded from `context.runtime.capabilities`. `demo.present` and
+`demo.present_investor_pitch` each read it to pick that script's own spatial or flat variant
+(`SequenceRepository::scriptForRuntime()`): the spatial-capable variant when `spatial_ui` is
+declared true, the flat-screen variant otherwise.
+
+Every beat Object id Demo builds carries its own script's id as a literal prefix
+(`{script id}:{beat id}`), so `demo.advance`/`demo.back` recover which script and variant a given
+beat belongs to from the `object_id` itself (`SequenceRepository::scriptForObjectId()`) and
+locate the beat by id within that script's own fixed order -- a pure function of `object_id`
+alone, independent of the calling Call's own capabilities. Demo keeps no record of which beat any
 member was on.
 
 ## Representation
@@ -78,5 +90,5 @@ presses that beat's own `next`/`back` Action themselves.
 | `call.id_required` | `contract` | `Call.id` is required. |
 | `call.content_required` | `contract` | `Call.content` is required. |
 | `call.context_required` | `contract` | `Call.context` is required. |
-| `demo.unsupported_operation` | `unsupported` | Demo supports operations `demo.present`, `demo.advance`, and `demo.back`. |
+| `demo.unsupported_operation` | `unsupported` | Demo supports operations `demo.present`, `demo.present_investor_pitch`, `demo.advance`, and `demo.back`. |
 | `demo.beat_not_found` | `processing` | The referenced beat is not part of the current demonstration. |

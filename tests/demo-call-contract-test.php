@@ -11,6 +11,8 @@ use App\Security\ServiceAuthenticator;
 use App\Security\SignedRequestVerifier;
 use App\Sequence\GuidedWalkthrough;
 use App\Sequence\GuidedWalkthroughWeb;
+use App\Sequence\InvestorPitch;
+use App\Sequence\InvestorPitchWeb;
 use App\ServiceDescriptor;
 use App\Sequence\SequenceRepository;
 
@@ -21,6 +23,14 @@ $webScriptId = GuidedWalkthroughWeb::id();
 $spatialFirstObjectId = $spatialScriptId . ':' . $spatialSteps[0]['id'];
 $spatialLastObjectId = $spatialScriptId . ':' . $spatialSteps[count($spatialSteps) - 1]['id'];
 $webFirstObjectId = $webScriptId . ':' . $webSteps[0]['id'];
+
+$pitchSpatialSteps = InvestorPitch::steps();
+$pitchWebSteps = InvestorPitchWeb::steps();
+$pitchSpatialScriptId = InvestorPitch::id();
+$pitchWebScriptId = InvestorPitchWeb::id();
+$pitchSpatialFirstObjectId = $pitchSpatialScriptId . ':' . $pitchSpatialSteps[0]['id'];
+$pitchSpatialLastObjectId = $pitchSpatialScriptId . ':' . $pitchSpatialSteps[count($pitchSpatialSteps) - 1]['id'];
+$pitchWebFirstObjectId = $pitchWebScriptId . ':' . $pitchWebSteps[0]['id'];
 
 $spatialPresent = demo_call_payload(demo_call_controller(), [
     'id' => 'call:test:present-spatial',
@@ -70,6 +80,33 @@ $beatNotFound = demo_call_payload(demo_call_controller(), [
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
 ], 'conductor.elonn');
 
+$pitchSpatialPresent = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:pitch-present-spatial',
+    'content' => ['operation' => 'demo.present_investor_pitch'],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
+], 'conductor.elonn');
+
+$pitchWebPresent = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:pitch-present-web',
+    'content' => ['operation' => 'demo.present_investor_pitch'],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => false]]],
+], 'conductor.elonn');
+
+$pitchAdvanceFromFirst = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:pitch-advance',
+    'content' => ['operation' => 'demo.advance', 'object_id' => $pitchSpatialFirstObjectId],
+    // Deliberately mismatched spatial_ui from the Call that first presented this beat -- proves
+    // the script in play is read from object_id (SequenceRepository::scriptForObjectId()), never
+    // re-derived from the calling Runtime's own declared capabilities.
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => false]]],
+], 'conductor.elonn');
+
+$pitchAdvancePastLast = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:pitch-advance-past-last',
+    'content' => ['operation' => 'demo.advance', 'object_id' => $pitchSpatialLastObjectId],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
+], 'conductor.elonn');
+
 $unsupportedOperation = demo_call_payload(demo_call_controller(), [
     'id' => 'call:test:unsupported',
     'content' => ['operation' => 'demo.unknown'],
@@ -105,6 +142,7 @@ $publication = json_decode((string) file_get_contents(__DIR__ . '/../public/demo
 $contract = json_decode((string) file_get_contents(__DIR__ . '/../public/demo.json'), true);
 $operations = $contract['endpoints'][0]['operations'] ?? [];
 $presentOperation = demo_operation($operations, 'demo.present');
+$presentInvestorPitchOperation = demo_operation($operations, 'demo.present_investor_pitch');
 $advanceOperation = demo_operation($operations, 'demo.advance');
 $backOperation = demo_operation($operations, 'demo.back');
 
@@ -123,6 +161,13 @@ $lastBeatAgainObject = $advancePastLast['objects'][0] ?? [];
 $lastBeatAgainNext = demo_action_by_id($lastBeatAgainObject['actions'] ?? [], $spatialLastObjectId . ':next');
 
 $backFromFirstObject = $backFromFirst['objects'][0] ?? [];
+
+$pitchSpatialObject = $pitchSpatialPresent['objects'][0] ?? [];
+$pitchWebObject = $pitchWebPresent['objects'][0] ?? [];
+$pitchSecondBeatObjectId = $pitchSpatialScriptId . ':' . $pitchSpatialSteps[1]['id'];
+$pitchSecondBeatObject = $pitchAdvanceFromFirst['objects'][0] ?? [];
+$pitchLastBeatAgainObject = $pitchAdvancePastLast['objects'][0] ?? [];
+$pitchLastBeatAgainNext = demo_action_by_id($pitchLastBeatAgainObject['actions'] ?? [], $pitchSpatialLastObjectId . ':next');
 
 $checks = [
     'demo.present with spatial_ui declared returns the first spatial beat as one demo.presentation Object, one carry Placement, no errors' =>
@@ -228,6 +273,38 @@ $checks = [
         && !array_key_exists('target', $webSteps[0])
         && array_key_exists('target', $spatialSteps[0]),
 
+    'demo.present_investor_pitch with spatial_ui declared returns the first investor-pitch spatial beat, titled Investor Pitch, with Back/Next in a row' =>
+        ($pitchSpatialObject['id'] ?? '') === $pitchSpatialFirstObjectId
+        && ($pitchSpatialObject['title'] ?? '') === 'Investor Pitch'
+        && ($pitchSpatialPresent['errors'] ?? null) === []
+        && ($pitchSpatialObject['content']['body'][0]['node'] ?? '') === 'group'
+        && ($pitchSpatialObject['content']['body'][0]['presentation'] ?? null) === ['layout' => 'row'],
+
+    'demo.present_investor_pitch with spatial_ui absent returns the first beat of the investor-pitch web script instead, same title' =>
+        ($pitchWebObject['id'] ?? '') === $pitchWebFirstObjectId
+        && ($pitchWebObject['title'] ?? '') === 'Investor Pitch',
+
+    "the investor pitch's opening beat carries spatial placement fields on the spatial script and drops them on the web script, same as the guided walkthrough" =>
+        array_key_exists('target', $pitchSpatialSteps[0])
+        && !array_key_exists('target', $pitchWebSteps[0]),
+
+    'a guided-walkthrough beat Object id and an investor-pitch beat Object id never collide' =>
+        $spatialScriptId !== $pitchSpatialScriptId && $webScriptId !== $pitchWebScriptId
+        && !str_starts_with($pitchSpatialFirstObjectId, $spatialScriptId . ':')
+        && !str_starts_with($spatialFirstObjectId, $pitchSpatialScriptId . ':'),
+
+    'demo.advance from an investor-pitch beat resolves against the investor-pitch script by the beat Object id alone -- not the calling capabilities, which this Call deliberately mismatches' =>
+        ($pitchSecondBeatObject['id'] ?? '') === $pitchSecondBeatObjectId
+        && ($pitchAdvanceFromFirst['errors'] ?? null) === [],
+
+    'demo.advance from the investor pitch\'s last beat stays on the last beat, next still disabled -- the guided-walkthrough script is never consulted for a pitch beat id' =>
+        ($pitchLastBeatAgainObject['id'] ?? '') === $pitchSpatialLastObjectId
+        && ($pitchLastBeatAgainNext['availability']['state'] ?? '') === 'disabled',
+
+    'no investor-pitch beat hardcodes a REPLACE_WITH_REAL placeholder anywhere' =>
+        !str_contains(json_encode($pitchSpatialSteps) ?: '', 'REPLACE_WITH_REAL')
+        && !str_contains(json_encode($pitchWebSteps) ?: '', 'REPLACE_WITH_REAL'),
+
     'Unsupported operation returns Dataset.errors' => demo_has_error($unsupportedOperation, 'demo.unsupported_operation'),
     'Missing Call.id returns Dataset.errors' => demo_has_error($missingId, 'call.id_required'),
     'Missing Call.context returns Dataset.errors' => demo_has_error($missingContext, 'call.context_required'),
@@ -250,17 +327,24 @@ $checks = [
         && ($publication['contract']['json'] ?? '') === 'https://demo.elonn.com/demo.json'
         && !array_key_exists('endpoints', is_array($publication) ? $publication : [])
         && !array_key_exists('errors', is_array($publication) ? $publication : []),
-    'Demo publishes a matching Service Contract with all three operations' => ($contract['service']['id'] ?? '') === 'demo.elonn'
+    'Demo publishes a matching Service Contract with all four operations' => ($contract['service']['id'] ?? '') === 'demo.elonn'
         && ($contract['contract']['revision'] ?? null) === ($publication['contract']['revision'] ?? null)
         && ($contract['endpoints'][0]['id'] ?? '') === 'demo.call'
         && ($contract['endpoints'][0]['path'] ?? '') === '/demo/call'
         && ($presentOperation['model_selectable'] ?? null) === true
         && ($presentOperation['arguments'] ?? null) === []
+        && ($presentInvestorPitchOperation['model_selectable'] ?? null) === true
+        && ($presentInvestorPitchOperation['arguments'] ?? null) === []
         && ($advanceOperation['model_selectable'] ?? null) === false
         && ($advanceOperation['arguments']['object_id']['source'] ?? '') === 'context'
         && ($advanceOperation['arguments']['object_id']['context_key'] ?? '') === 'object_id'
         && ($backOperation['model_selectable'] ?? null) === false
         && in_array('conductor.elonn', $contract['endpoints'][0]['authorization'] ?? [], true),
+    'demo-publication.json declares a capability Conductor can match an investor-pitch request to' =>
+        (bool) array_filter(
+            (array) ($publication['capabilities'] ?? []),
+            static fn (array $capability): bool => str_contains(strtolower((string) ($capability['description'] ?? '')), 'investor')
+        ),
     'demo.json declares all four canonical text fields, with type and meaning, for the Object structure it defines' =>
         array_reduce(
             ['demo.presentation object'],

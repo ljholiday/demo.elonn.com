@@ -6,8 +6,8 @@
     "purpose": "Owns demonstration content -- sequences, assets, and capability requirements -- and returns one as a canonical Service Dataset for native Runtime presentation."
   },
   "contract": {
-    "revision": 3,
-    "published": "2026-12-05T00:00:00Z"
+    "revision": 4,
+    "published": "2026-12-07T00:00:00Z"
   },
   "labels": {},
   "invocation": {
@@ -26,7 +26,14 @@
       "operations": [
         {
           "id": "demo.present",
-          "purpose": "Present the first beat of a demonstration suited to the calling Runtime's own declared capabilities. Model-selectable: a member may ask directly (\"show me the Elonn demo\", \"introduce me to Elonn\") without first opening the Demo Service Dashboard.",
+          "purpose": "Present the first beat of the guided-walkthrough demonstration suited to the calling Runtime's own declared capabilities. Model-selectable: a member may ask directly (\"show me the Elonn demo\", \"introduce me to Elonn\") without first opening the Demo Service Dashboard.",
+          "model_selectable": true,
+          "side_effects": false,
+          "arguments": {}
+        },
+        {
+          "id": "demo.present_investor_pitch",
+          "purpose": "Present the first beat of the investor-pitch demonstration suited to the calling Runtime's own declared capabilities. Model-selectable: a member may ask directly (\"pitch me on Elonn\", \"show me the investor pitch\", \"walk me through the Elonn pitch deck\") without first opening the Demo Service Dashboard.",
           "model_selectable": true,
           "side_effects": false,
           "arguments": {}
@@ -117,7 +124,7 @@
     {
       "code": "demo.unsupported_operation",
       "class": "unsupported",
-      "message": "Demo supports operations demo.present, demo.advance, and demo.back."
+      "message": "Demo supports operations demo.present, demo.present_investor_pitch, demo.advance, and demo.back."
     },
     {
       "code": "demo.beat_not_found",

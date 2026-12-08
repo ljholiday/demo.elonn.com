@@ -3,18 +3,22 @@
     "id": "demo.elonn",
     "name": "Demo",
     "domain": "demonstration",
-    "description": "Owns the guided-walkthrough demonstration: one beat at a time, as an ordinary Object with its own narration and presentation primitives, advanced by the member pressing that beat's own Back/Next Actions as they perform each beat's real platform activity. Picks a script suited to the calling Runtime's own declared capabilities."
+    "description": "Owns Demo's demonstration scripts -- a guided walkthrough and an investor pitch, each served one beat at a time, as an ordinary Object with its own narration and presentation primitives, advanced by the member pressing that beat's own Back/Next Actions as they perform each beat's real platform activity. Picks a script's spatial or flat variant suited to the calling Runtime's own declared capabilities."
   },
   "capabilities": [
     {
       "id": "demo_sequence",
       "description": "Serve the current beat of the guided-walkthrough demonstration suited to the calling Runtime's declared capabilities, as an ordinary Object with Back/Next Actions."
+    },
+    {
+      "id": "demo_investor_pitch",
+      "description": "Serve the current beat of the investor-pitch demonstration suited to the calling Runtime's declared capabilities, as an ordinary Object with Back/Next Actions."
     }
   ],
   "contract": {
     "json": "https://demo.elonn.com/demo.json",
     "markdown": "https://demo.elonn.com/demo.md",
-    "revision": 3
+    "revision": 4
   },
-  "published": "2026-12-05T00:00:00Z"
+  "published": "2026-12-07T00:00:00Z"
 }

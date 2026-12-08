@@ -9,6 +9,8 @@ use App\Http\Response;
 use App\Security\ServiceAuthenticator;
 use App\Sequence\GuidedWalkthrough;
 use App\Sequence\GuidedWalkthroughWeb;
+use App\Sequence\InvestorPitch;
+use App\Sequence\InvestorPitchWeb;
 use App\Sequence\SequenceRepository;
 use Throwable;
 
@@ -71,6 +73,8 @@ final class DemoController
 
         $spatialSteps = GuidedWalkthrough::steps();
         $webSteps = GuidedWalkthroughWeb::steps();
+        $pitchSpatialSteps = InvestorPitch::steps();
+        $pitchWebSteps = InvestorPitchWeb::steps();
 
         return Response::json([
             'component' => 'demo.elonn',
@@ -82,12 +86,16 @@ final class DemoController
                 'checks' => [
                     ['name' => 'spatial_script', 'state' => 'healthy', 'detail' => count($spatialSteps) . ' beats loaded.'],
                     ['name' => 'web_script', 'state' => 'healthy', 'detail' => count($webSteps) . ' beats loaded.'],
+                    ['name' => 'investor_pitch_spatial_script', 'state' => 'healthy', 'detail' => count($pitchSpatialSteps) . ' beats loaded.'],
+                    ['name' => 'investor_pitch_web_script', 'state' => 'healthy', 'detail' => count($pitchWebSteps) . ' beats loaded.'],
                 ],
             ],
             'configuration' => [
                 'inspectable' => [
                     'spatial_script_id' => GuidedWalkthrough::id(),
                     'web_script_id' => GuidedWalkthroughWeb::id(),
+                    'investor_pitch_spatial_script_id' => InvestorPitch::id(),
+                    'investor_pitch_web_script_id' => InvestorPitchWeb::id(),
                 ],
                 'mutable' => [],
             ],
@@ -147,15 +155,16 @@ final class DemoController
 
         return match ($operation) {
             'demo.present' => Response::json($this->presentDataset($call)),
+            'demo.present_investor_pitch' => Response::json($this->presentInvestorPitchDataset($call)),
             'demo.advance' => Response::json($this->advanceDataset($call, 1)),
             'demo.back' => Response::json($this->advanceDataset($call, -1)),
             default => Response::json($this->dataset([], [], [], [], [], [
-                $this->error('demo.unsupported_operation', 'Demo supports operations demo.present, demo.advance, and demo.back.'),
+                $this->error('demo.unsupported_operation', 'Demo supports operations demo.present, demo.present_investor_pitch, demo.advance, and demo.back.'),
             ], ['service' => 'demo', 'operation' => $operation])),
         };
     }
 
-    // -- demo.present / demo.advance / demo.back -----------------------------
+    // -- demo.present / demo.present_investor_pitch / demo.advance / demo.back --
 
     /**
      * @param array<string, mixed> $call
@@ -163,7 +172,24 @@ final class DemoController
      */
     private function presentDataset(array $call): array
     {
-        $script = $this->sequenceRepository->scriptForRuntime($this->callCapabilities($call));
+        $script = $this->sequenceRepository->scriptForRuntime(
+            $this->callCapabilities($call),
+            SequenceRepository::GUIDED_WALKTHROUGH
+        );
+
+        return $this->beatDataset($call, $script, 0);
+    }
+
+    /**
+     * @param array<string, mixed> $call
+     * @return array<string, mixed>
+     */
+    private function presentInvestorPitchDataset(array $call): array
+    {
+        $script = $this->sequenceRepository->scriptForRuntime(
+            $this->callCapabilities($call),
+            SequenceRepository::INVESTOR_PITCH
+        );
 
         return $this->beatDataset($call, $script, 0);
     }
@@ -173,17 +199,19 @@ final class DemoController
      * `object_id` (the beat the member is currently looking at, forwarded the same way
      * social.elonn.local's social.event.rsvp already gets its object_id -- Conductor's
      * ServicePlanner resolves a `context`-sourced argument from the dispatched Action's own
-     * operation_invocation.object_id) and the capability-selected script's own fixed order.
-     * Demo keeps no record of which beat any member was on.
+     * operation_invocation.object_id) and that id's own script's fixed order
+     * (SequenceRepository::scriptForObjectId() -- the id already names its script, so which
+     * script is in play no longer needs re-deriving from capabilities once more than one script
+     * exists). Demo keeps no record of which beat any member was on.
      *
      * @param array<string, mixed> $call
      * @return array<string, mixed>
      */
     private function advanceDataset(array $call, int $direction): array
     {
-        $script = $this->sequenceRepository->scriptForRuntime($this->callCapabilities($call));
         $objectId = (string) ($call['content']['object_id'] ?? '');
-        $beatId = $this->localBeatId($objectId, $script['id']);
+        $script = $this->sequenceRepository->scriptForObjectId($objectId);
+        $beatId = $script === null ? null : $this->localBeatId($objectId, $script['id']);
         $position = $beatId === null ? null : $this->sequenceRepository->positionOf($script['steps'], $beatId);
 
         if ($position === null) {
@@ -217,7 +245,7 @@ final class DemoController
      * against the wrong beat.
      *
      * @param array<string, mixed> $call
-     * @param array{id: string, steps: list<array<string, mixed>>} $script
+     * @param array{id: string, title: string, steps: list<array<string, mixed>>} $script
      * @return array<string, mixed>
      */
     private function beatDataset(array $call, array $script, int $index): array
@@ -285,7 +313,7 @@ final class DemoController
         $object = [
             'id' => $objectId,
             'type' => 'demo.presentation',
-            'title' => 'Guided Walkthrough',
+            'title' => $script['title'],
             'name' => '',
             // The narration text now lives in content.body (above), not summary -- summary
             // would otherwise always render before it (see the comment on 'body' above),
@@ -407,8 +435,8 @@ final class DemoController
 
         $content = (array) $call['content'];
         $operation = (string) ($content['operation'] ?? '');
-        if (!in_array($operation, ['demo.present', 'demo.advance', 'demo.back'], true)) {
-            $errors[] = $this->error('demo.unsupported_operation', 'Demo supports operations demo.present, demo.advance, and demo.back.');
+        if (!in_array($operation, ['demo.present', 'demo.present_investor_pitch', 'demo.advance', 'demo.back'], true)) {
+            $errors[] = $this->error('demo.unsupported_operation', 'Demo supports operations demo.present, demo.present_investor_pitch, demo.advance, and demo.back.');
         }
 
         return $errors;

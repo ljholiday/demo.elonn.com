@@ -29,6 +29,11 @@ final class GuidedWalkthrough
         return 'demo.presentation:guided_walkthrough';
     }
 
+    public static function title(): string
+    {
+        return 'Guided Walkthrough';
+    }
+
     /** @return list<array<string, mixed>> */
     public static function steps(): array
     {

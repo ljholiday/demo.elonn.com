@@ -1,6 +1,8 @@
 .env
 storage/logs/*.log
 storage/demo-environment-status.json
+storage/narration-audio/
+storage/narration-audio-ledger.json
 
 public/favicon.ico
 public/robots.txt

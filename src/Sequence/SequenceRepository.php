@@ -61,6 +61,26 @@ final class SequenceRepository
     }
 
     /**
+     * Every known script, spatial and flat variants alike -- used where a caller needs to see
+     * every beat's narration regardless of which Runtime would ever request it (scripts/
+     * publish-narration-audio.php), never by the request-serving path above, which only ever
+     * needs the one script a given Call's capabilities or object_id resolves to.
+     *
+     * @return list<array{id: string, title: string, steps: list<array<string, mixed>>}>
+     */
+    public function allScripts(): array
+    {
+        $scripts = [];
+        foreach (self::FAMILIES as $classes) {
+            foreach ($classes as $class) {
+                $scripts[] = $this->describe($class);
+            }
+        }
+
+        return $scripts;
+    }
+
+    /**
      * @param list<array<string, mixed>> $steps
      */
     public function positionOf(array $steps, string $beatId): ?int

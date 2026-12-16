@@ -28,6 +28,26 @@ return [
         'social_base_url' => rtrim(demo_string_config('ELONN_SOCIAL_BASE_URL', demo_peer_url('social', $environment)), '/'),
         'docs_base_url' => rtrim(demo_string_config('ELONN_DOCS_BASE_URL', demo_peer_url('docs', $environment)), '/'),
     ],
+    'storage_service' => [
+        'base_url' => demo_peer_url('storage', $environment),
+        'resource_url' => rtrim(demo_string_config('ELONN_STORAGE_RESOURCE_URL', demo_peer_url('storage', $environment) . '/resources'), '/'),
+        'timeout_seconds' => 8,
+        'service_name' => demo_string_config('ELONN_STORAGE_SERVICE_CALLER', 'demo.elonn'),
+        'token' => demo_string_config('ELONN_DEMO_STORAGE_TOKEN'),
+    ],
+    'narration' => [
+        // Relative to this Service's own base path (App\Application's own $basePath, or
+        // BASE_PATH in a standalone script) -- never resolved here, so this file stays safe
+        // to require standalone without a BASE_PATH constant defined (tests/config-test.php).
+        // Where scripts/publish-narration-audio.php writes generated audio and its ledger,
+        // and where DemoController reads a published beat's audio back from -- derived
+        // artifacts (dev.elonn canonical/audio.md), not source; see storage/.gitignore.
+        'audio_dir' => 'storage/narration-audio',
+        'ledger_path' => 'storage/narration-audio-ledger.json',
+        // Overridable for a machine where narration-studio lives somewhere else.
+        'narrate_bin' => demo_string_config('NARRATION_STUDIO_BIN', '/home/ljholiday/Repositories/narration-studio/bin/narrate'),
+        'voice' => demo_string_config('NARRATION_VOICE', 'af_heart'),
+    ],
 ];
 
 function demo_string_config(string $key, string $default = ''): string

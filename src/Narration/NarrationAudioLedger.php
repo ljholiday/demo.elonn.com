@@ -109,8 +109,12 @@ final class NarrationAudioLedger
 
         $payload = json_encode(['beats' => $this->entries], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         $tmpPath = $this->path . '.tmp';
-        file_put_contents($tmpPath, $payload . "\n");
-        rename($tmpPath, $this->path);
+        if (file_put_contents($tmpPath, $payload . "\n") === false) {
+            throw new \RuntimeException("Could not write '$tmpPath' -- check this process can write to its directory.");
+        }
+        if (!rename($tmpPath, $this->path)) {
+            throw new \RuntimeException("Could not save '{$this->path}' -- check this process can write to its directory.");
+        }
     }
 
     public static function fingerprint(string $text, string $voice, string $language, float $speed): string

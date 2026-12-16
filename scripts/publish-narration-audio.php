@@ -31,15 +31,20 @@ declare(strict_types=1);
  *    left alone -- no redundant Storage write, no new Resource identity for unchanged
  *    content (`resource.md`, Characteristics).
  *
- * Usage: php scripts/publish-narration-audio.php
- *   (publishes to this installation's own Demo/Storage -- today's local-dev behavior)
+ * Usage: php scripts/publish-narration-audio.php [--target=local|production]
+ *   --target=local (default): publishes to this installation's own Demo/Storage.
+ *   --target=production: publishes to the real demo.elonn.com/storage.elonn.com, using
+ *     NARRATION_PUBLISH_DEMO_TOKEN_PRODUCTION and NARRATION_PUBLISH_STORAGE_TOKEN_PRODUCTION
+ *     from this installation's own .env (set those two once; never committed to git).
  *
- * To publish to a different target, e.g. production, override the target's own URLs and
- * credentials (never this installation's config, which always describes itself):
+ * To publish somewhere neither name covers, or to override a --target=production default,
+ * set the underlying URL/token env vars directly (these always win over --target's own
+ * defaults, and never come from this installation's own config, which always describes
+ * itself):
  *   NARRATION_PUBLISH_DEMO_URL=https://demo.elonn.com \
- *   NARRATION_PUBLISH_DEMO_TOKEN=<production's own ELONN_ADMIN_DEMO_TOKEN> \
+ *   NARRATION_PUBLISH_DEMO_TOKEN=<that target's own ELONN_ADMIN_DEMO_TOKEN> \
  *   NARRATION_PUBLISH_STORAGE_RESOURCE_URL=https://storage.elonn.com/resources \
- *   NARRATION_PUBLISH_STORAGE_TOKEN=<production's own ELONN_DEMO_STORAGE_TOKEN> \
+ *   NARRATION_PUBLISH_STORAGE_TOKEN=<that target's own ELONN_DEMO_STORAGE_TOKEN> \
  *   php scripts/publish-narration-audio.php
  *
  * Exit codes: 0 all current or published; 1 one or more beats failed to generate or publish.
@@ -83,13 +88,38 @@ function demo_publish_env(string $key, string $default = ''): string
     return trim((string) $value);
 }
 
-$targetDemoUrl = rtrim(demo_publish_env('NARRATION_PUBLISH_DEMO_URL', (string) ($config['app']['url'] ?? '')), '/');
-$targetDemoToken = demo_publish_env('NARRATION_PUBLISH_DEMO_TOKEN', (string) ($serviceAuthConfig['admin']['token'] ?? ''));
-$targetStorageResourceUrl = rtrim(
-    demo_publish_env('NARRATION_PUBLISH_STORAGE_RESOURCE_URL', (string) ($storageConfig['resource_url'] ?? '')),
-    '/'
-);
-$targetStorageToken = demo_publish_env('NARRATION_PUBLISH_STORAGE_TOKEN', (string) ($storageConfig['token'] ?? ''));
+$target = 'local';
+foreach ($argv as $argument) {
+    if (str_starts_with($argument, '--target=')) {
+        $target = substr($argument, strlen('--target='));
+    }
+}
+if (!in_array($target, ['local', 'production'], true)) {
+    fwrite(STDERR, "error: --target must be 'local' or 'production' (got '$target').\n");
+    exit(1);
+}
+
+// --target's own defaults -- the known-URL, known-env-var-name convenience for the two real
+// places this ever gets published. The NARRATION_PUBLISH_* env vars below always override
+// these, for a target neither name covers (or to override one of these defaults directly).
+[$defaultDemoUrl, $defaultDemoToken, $defaultStorageUrl, $defaultStorageToken] = $target === 'production'
+    ? [
+        rtrim(demo_peer_url('demo', 'production'), '/'),
+        demo_publish_env('NARRATION_PUBLISH_DEMO_TOKEN_PRODUCTION'),
+        rtrim(demo_peer_url('storage', 'production'), '/') . '/resources',
+        demo_publish_env('NARRATION_PUBLISH_STORAGE_TOKEN_PRODUCTION'),
+    ]
+    : [
+        (string) ($config['app']['url'] ?? ''),
+        (string) ($serviceAuthConfig['admin']['token'] ?? ''),
+        (string) ($storageConfig['resource_url'] ?? ''),
+        (string) ($storageConfig['token'] ?? ''),
+    ];
+
+$targetDemoUrl = rtrim(demo_publish_env('NARRATION_PUBLISH_DEMO_URL', $defaultDemoUrl), '/');
+$targetDemoToken = demo_publish_env('NARRATION_PUBLISH_DEMO_TOKEN', $defaultDemoToken);
+$targetStorageResourceUrl = rtrim(demo_publish_env('NARRATION_PUBLISH_STORAGE_RESOURCE_URL', $defaultStorageUrl), '/');
+$targetStorageToken = demo_publish_env('NARRATION_PUBLISH_STORAGE_TOKEN', $defaultStorageToken);
 
 if ($targetDemoUrl === '' || $targetDemoToken === '' || $targetStorageResourceUrl === '' || $targetStorageToken === '') {
     fwrite(STDERR, "error: publish target is not fully configured (Demo URL/token, Storage URL/token).\n");

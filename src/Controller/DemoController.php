@@ -128,7 +128,17 @@ final class DemoController
         }
 
         $this->narrationAudioLedger->record($beatId, $resourceId, $fingerprint);
-        $this->narrationAudioLedger->save();
+        try {
+            $this->narrationAudioLedger->save();
+        } catch (Throwable $exception) {
+            return Response::json([
+                'errors' => [[
+                    'code' => 'demo.narration_ledger_save_failed',
+                    'class' => 'dependency',
+                    'message' => $exception->getMessage(),
+                ]],
+            ], 500);
+        }
 
         return Response::json(['beat_id' => $beatId, 'resource_id' => $resourceId, 'published' => true]);
     }

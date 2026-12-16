@@ -16,8 +16,10 @@ use App\Narration\NarrationAudioLedger;
 use App\Security\ApiAuthClient;
 use App\Security\OperatorAuthenticator;
 use App\Security\ServiceAuthenticator;
+use App\Security\ServiceIdentity;
 use App\Security\SignedRequestVerifier;
 use App\Sequence\SequenceRepository;
+use App\Storage\StorageClient;
 use App\View\View;
 
 /**
@@ -38,12 +40,21 @@ final class Application
 
         $view = new View($this->basePath);
         $homeController = new HomeController((array) ($this->config['app'] ?? []), $view);
+        $storageConfig = (array) ($this->config['storage_service'] ?? []);
         $demoController = new DemoController(
             new ServiceAuthenticator([
                 'admin.elonn' => (string) ($this->config['service_auth']['admin']['token'] ?? ''),
             ], new SignedRequestVerifier((string) ($this->config['service_auth']['conductor_keys_url'] ?? ''))),
             new SequenceRepository(),
-            NarrationAudioLedger::fromFile($this->basePath . '/' . (string) ($this->config['narration']['ledger_path'] ?? ''))
+            NarrationAudioLedger::fromFile($this->basePath . '/' . (string) ($this->config['narration']['ledger_path'] ?? '')),
+            new StorageClient(
+                (string) ($storageConfig['resource_url'] ?? ''),
+                new ServiceIdentity(
+                    (string) ($storageConfig['service_name'] ?? 'demo.elonn'),
+                    (string) ($storageConfig['token'] ?? '')
+                ),
+                (int) ($storageConfig['timeout_seconds'] ?? 8)
+            )
         );
 
         $apiBaseUrl = (string) ($this->config['services']['api_base_url'] ?? '');
@@ -68,6 +79,8 @@ final class Application
         $this->router->get('/administrative-interface', [$demoController, 'administrativeInterface']);
         $this->router->get('/ready', [$demoController, 'ready']);
         $this->router->post('/demo/call', [$demoController, 'call']);
+        $this->router->get('/demo/narration/ledger', [$demoController, 'narrationLedger']);
+        $this->router->post('/demo/narration/publish', [$demoController, 'publishNarration']);
         $this->router->get('/demo/environment', [$environmentController, 'show']);
         $this->router->post('/demo/environment/sync', [$environmentController, 'sync']);
     }

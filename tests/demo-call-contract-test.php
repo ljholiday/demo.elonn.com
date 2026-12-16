@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
-require __DIR__ . '/../vendor/autoload.php';
+define('BASE_PATH', dirname(__DIR__));
+require BASE_PATH . '/vendor/autoload.php';
 
 use App\Controller\DemoController;
 use App\Http\Request;
 use App\Http\Response;
 use App\Narration\NarrationAudioLedger;
 use App\Security\ServiceAuthenticator;
+use App\Security\ServiceIdentity;
 use App\Security\SignedRequestVerifier;
 use App\Sequence\GuidedWalkthrough;
 use App\Sequence\GuidedWalkthroughWeb;
@@ -16,6 +18,17 @@ use App\Sequence\InvestorPitch;
 use App\Sequence\InvestorPitchWeb;
 use App\ServiceDescriptor;
 use App\Sequence\SequenceRepository;
+use App\Storage\StorageClient;
+use App\Storage\StorageClientException;
+use App\Support\Environment;
+
+Environment::load(BASE_PATH);
+$config = require BASE_PATH . '/config/config.php';
+$testStorage = demo_test_storage($config);
+if ($testStorage === null) {
+    echo "SKIP: Configured Storage service is not accessible to Demo.\n";
+    exit(0);
+}
 
 $spatialSteps = GuidedWalkthrough::steps();
 $webSteps = GuidedWalkthroughWeb::steps();
@@ -171,17 +184,17 @@ $pitchLastBeatAgainObject = $pitchAdvancePastLast['objects'][0] ?? [];
 $pitchLastBeatAgainNext = demo_action_by_id($pitchLastBeatAgainObject['actions'] ?? [], $pitchSpatialLastObjectId . ':next');
 
 // -- dev.elonn canonical/audio.md: published narration audio on a capable Runtime ---------
-$audioFixtureFile = tempnam(sys_get_temp_dir(), 'demo-narration-audio-test-') . '.wav';
-file_put_contents($audioFixtureFile, 'fixture-audio-bytes');
+// A real Resource, really uploaded to the configured Storage, so publishedAudioFor() really
+// fetches it back over authenticated HTTP rather than trusting an untested fixture id.
+$audioFixtureResource = $testStorage->create('audio/wav', 'fixture-audio-bytes');
 $audioLedgerEntries = [
     $spatialFirstObjectId => [
-        'resource_id' => 'storage.elonn:sha256:' . str_repeat('a', 64),
+        'resource_id' => (string) $audioFixtureResource['id'],
         'fingerprint' => 'irrelevant-to-this-fixture',
-        'file' => $audioFixtureFile,
     ],
 ];
 
-$audioCapablePresent = demo_call_payload(demo_call_controller($audioLedgerEntries), [
+$audioCapablePresent = demo_call_payload(demo_call_controller($audioLedgerEntries, $testStorage), [
     'id' => 'call:test:present-spatial-audio-capable',
     'content' => ['operation' => 'demo.present'],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true, 'native_audio_playback' => true]]],
@@ -190,21 +203,19 @@ $audioCapableObject = $audioCapablePresent['objects'][0] ?? [];
 $audioCapableBody = $audioCapableObject['content']['body'] ?? [];
 $audioMediaNode = end($audioCapableBody) ?: [];
 
-$audioIncapablePresent = demo_call_payload(demo_call_controller($audioLedgerEntries), [
+$audioIncapablePresent = demo_call_payload(demo_call_controller($audioLedgerEntries, $testStorage), [
     'id' => 'call:test:present-spatial-audio-incapable',
     'content' => ['operation' => 'demo.present'],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
 ], 'conductor.elonn');
 $audioIncapableObject = $audioIncapablePresent['objects'][0] ?? [];
 
-$audioUnpublishedPresent = demo_call_payload(demo_call_controller([]), [
+$audioUnpublishedPresent = demo_call_payload(demo_call_controller([], $testStorage), [
     'id' => 'call:test:present-spatial-audio-unpublished',
     'content' => ['operation' => 'demo.present'],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true, 'native_audio_playback' => true]]],
 ], 'conductor.elonn');
 $audioUnpublishedObject = $audioUnpublishedPresent['objects'][0] ?? [];
-
-unlink($audioFixtureFile);
 
 $checks = [
     'demo.present with spatial_ui declared returns the first spatial beat as one demo.presentation Object, one carry Placement, no errors' =>
@@ -464,9 +475,9 @@ function demo_action_by_id(array $actions, string $id): array
 }
 
 /**
- * @param array<string, array{resource_id: string, fingerprint: string, file: string}> $narrationAudioEntries
+ * @param array<string, array{resource_id: string, fingerprint: string}> $narrationAudioEntries
  */
-function demo_call_controller(array $narrationAudioEntries = []): DemoController
+function demo_call_controller(array $narrationAudioEntries = [], ?StorageClient $storageClient = null): DemoController
 {
     return new DemoController(
         new ServiceAuthenticator(
@@ -474,8 +485,34 @@ function demo_call_controller(array $narrationAudioEntries = []): DemoController
             new SignedRequestVerifier('', ['test-key' => demo_test_public_key()])
         ),
         new SequenceRepository(),
-        NarrationAudioLedger::fromEntries($narrationAudioEntries)
+        NarrationAudioLedger::fromEntries($narrationAudioEntries),
+        $storageClient ?? new StorageClient('http://127.0.0.1:0/unused', new ServiceIdentity('demo.elonn', 'unused'), 1)
     );
+}
+
+/** @param array<string, mixed> $config */
+function demo_test_storage(array $config): ?StorageClient
+{
+    $storageConfig = (array) ($config['storage_service'] ?? []);
+    $resourceUrl = (string) ($storageConfig['resource_url'] ?? '');
+    $token = (string) ($storageConfig['token'] ?? '');
+    if ($resourceUrl === '' || $token === '') {
+        return null;
+    }
+
+    $client = new StorageClient(
+        $resourceUrl,
+        new ServiceIdentity((string) ($storageConfig['service_name'] ?? 'demo.elonn'), $token),
+        (int) ($storageConfig['timeout_seconds'] ?? 8)
+    );
+
+    try {
+        $client->create('text/plain', 'Demo Storage availability check.');
+    } catch (StorageClientException) {
+        return null;
+    }
+
+    return $client;
 }
 
 /**

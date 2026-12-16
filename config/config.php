@@ -39,9 +39,12 @@ return [
         // Relative to this Service's own base path (App\Application's own $basePath, or
         // BASE_PATH in a standalone script) -- never resolved here, so this file stays safe
         // to require standalone without a BASE_PATH constant defined (tests/config-test.php).
-        // Where scripts/publish-narration-audio.php writes generated audio and its ledger,
-        // and where DemoController reads a published beat's audio back from -- derived
-        // artifacts (dev.elonn canonical/audio.md), not source; see storage/.gitignore.
+        // audio_dir is where scripts/publish-narration-audio.php generates WAVs locally
+        // (Kokoro only runs on the machine that has it installed -- never a target
+        // environment's own concern). ledger_path is this Service's own record of which
+        // beats it has published, read/written only through its own HTTP boundary
+        // (DemoController::narrationLedger()/publishNarration()) -- never a file another
+        // environment reads or writes directly; see storage/.gitignore.
         'audio_dir' => 'storage/narration-audio',
         'ledger_path' => 'storage/narration-audio-ledger.json',
         // Overridable for a machine where narration-studio lives somewhere else.

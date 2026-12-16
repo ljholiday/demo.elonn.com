@@ -9,10 +9,11 @@ use App\Security\ServiceIdentity;
 /**
  * Talks to the Storage Resource API on Demo's behalf (dev.elonn canonical/audio.md) --
  * mirrors paint.elonn.local's own StorageClient exactly (per-Service identity-client
- * pattern, no shared library on this platform, by established convention). Only `create()`
- * is ported: narration audio is never replaced in place (`resource.md`, Characteristics --
- * a Resource identifier is never reused for different content), so Demo has no caller for
- * replace/metadata/content/delete.
+ * pattern, no shared library on this platform, by established convention). `create()`
+ * publishes generated narration; `content()` reads it back at request time so a Runtime can
+ * be served real bytes without ever needing its own Storage credential. Narration audio is
+ * never replaced in place (`resource.md`, Characteristics -- a Resource identifier is never
+ * reused for different content), so Demo has no caller for replace/metadata/delete.
  */
 final class StorageClient
 {
@@ -62,6 +63,45 @@ final class StorageClient
         }
 
         return $resource;
+    }
+
+    public function content(string $resourceId): string
+    {
+        if (!$this->validResourceId($resourceId)) {
+            throw new StorageClientException(
+                'demo.storage_resource_invalid',
+                'dependency',
+                'The ledger references an invalid Resource id.',
+                503
+            );
+        }
+
+        $response = $this->request(
+            'GET',
+            $this->resourceUrl . '/' . rawurlencode($resourceId) . '/content',
+            array_merge($this->identity->headers(), ['Accept: audio/wav']),
+            ''
+        );
+
+        if ($response['status'] < 200 || $response['status'] >= 300) {
+            if ($response['status'] === 401) {
+                throw new StorageClientException(
+                    'demo.storage_service_auth_failed',
+                    'dependency',
+                    'Storage rejected Demo service authentication.',
+                    503
+                );
+            }
+
+            throw new StorageClientException(
+                'demo.storage_resource_content_failed',
+                'dependency',
+                $this->messageFromBody($response['body'], 'Storage could not retrieve the Resource.'),
+                503
+            );
+        }
+
+        return $response['body'];
     }
 
     /**

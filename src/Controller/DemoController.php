@@ -13,6 +13,7 @@ use App\Sequence\GuidedWalkthroughWeb;
 use App\Sequence\InvestorPitch;
 use App\Sequence\InvestorPitchWeb;
 use App\Sequence\SequenceRepository;
+use App\Storage\StorageClient;
 use Throwable;
 
 final class DemoController
@@ -21,6 +22,7 @@ final class DemoController
         private readonly ServiceAuthenticator $serviceAuthenticator,
         private readonly SequenceRepository $sequenceRepository,
         private readonly NarrationAudioLedger $narrationAudioLedger,
+        private readonly StorageClient $storageClient,
     ) {
     }
 
@@ -52,6 +54,83 @@ final class DemoController
             'response_time_ms' => 0.0,
             'custom_metrics' => [],
         ]);
+    }
+
+    /**
+     * This Service's own current narration-publishing state (dev.elonn canonical/audio.md):
+     * which beats have published audio, to which Resource, as of which fingerprint.
+     * scripts/publish-narration-audio.php reads this over authenticated HTTP -- the same way
+     * against any target environment -- to decide which beats still need (re)publishing,
+     * instead of ever reading or writing a file on this Service's own disk from outside it.
+     */
+    public function narrationLedger(Request $request): Response
+    {
+        $this->allowRuntimeOrigin();
+        if ($this->serviceAuthenticator->authenticate($request) !== 'admin.elonn') {
+            return Response::json([
+                'errors' => [[
+                    'code' => 'demo.service_auth_failed',
+                    'class' => 'auth',
+                    'message' => 'Authenticated admin service request is required.',
+                ]],
+            ], 401);
+        }
+
+        return Response::json(['beats' => $this->narrationAudioLedger->toArray()]);
+    }
+
+    /**
+     * Associates a beat with the Resource its approved narration audio was just published to
+     * (dev.elonn canonical/audio.md) -- the one way this Service's own narration ledger is
+     * ever changed. Called by scripts/publish-narration-audio.php over authenticated HTTP,
+     * against whichever environment is the publish target; never by deploying code or
+     * writing to this Service's disk from outside it. Confirms the Resource is actually
+     * readable from this Service's own Storage before recording it, so the ledger can never
+     * come to reference a Resource this Service could not, in turn, serve to a Runtime.
+     */
+    public function publishNarration(Request $request): Response
+    {
+        $this->allowRuntimeOrigin();
+        if ($this->serviceAuthenticator->authenticate($request) !== 'admin.elonn') {
+            return Response::json([
+                'errors' => [[
+                    'code' => 'demo.service_auth_failed',
+                    'class' => 'auth',
+                    'message' => 'Authenticated admin service request is required.',
+                ]],
+            ], 401);
+        }
+
+        $payload = $request->parsedBody();
+        $beatId = trim((string) ($payload['beat_id'] ?? ''));
+        $resourceId = trim((string) ($payload['resource_id'] ?? ''));
+        $fingerprint = trim((string) ($payload['fingerprint'] ?? ''));
+        if ($beatId === '' || $resourceId === '' || $fingerprint === '') {
+            return Response::json([
+                'errors' => [[
+                    'code' => 'demo.narration_publish_invalid',
+                    'class' => 'validation',
+                    'message' => 'beat_id, resource_id and fingerprint are all required.',
+                ]],
+            ], 400);
+        }
+
+        try {
+            $this->storageClient->content($resourceId);
+        } catch (Throwable) {
+            return Response::json([
+                'errors' => [[
+                    'code' => 'demo.narration_publish_resource_unreadable',
+                    'class' => 'dependency',
+                    'message' => 'Storage could not confirm the published Resource.',
+                ]],
+            ], 503);
+        }
+
+        $this->narrationAudioLedger->record($beatId, $resourceId, $fingerprint);
+        $this->narrationAudioLedger->save();
+
+        return Response::json(['beat_id' => $beatId, 'resource_id' => $resourceId, 'published' => true]);
     }
 
     /**
@@ -378,26 +457,29 @@ final class DemoController
     /**
      * A beat's currently-published narration audio (dev.elonn canonical/audio.md), as a
      * `resource` to add to this Dataset's flat `resources` and a `media`/`behavior.autoplay`
-     * body node referencing it -- or null when scripts/publish-narration-audio.php has not
-     * (yet) published anything for this beat. The audio bytes are embedded directly as a
-     * `data:` URI (resource.md: content "may be represented by retrieval information rather
-     * than embedded bytes" -- the converse also holds) because Storage requires first-party
-     * service authentication on every route, including content retrieval, so a Runtime
-     * cannot fetch a Storage URL directly itself; Demo already has the bytes on local disk
-     * from its own publish step and reads them once per request, the same way Paint embeds
-     * its own preview bytes rather than handing a Runtime a Storage URL it could never use.
+     * body node referencing it -- or null when nothing has (yet) been published for this
+     * beat, or Storage cannot currently return it (never breaks the beat response itself;
+     * falls back to today's content.narration path exactly like an unpublished beat). The
+     * audio bytes are embedded directly as a `data:` URI (resource.md: content "may be
+     * represented by retrieval information rather than embedded bytes" -- the converse also
+     * holds) because Storage requires first-party service authentication on every route,
+     * including content retrieval, so a Runtime cannot fetch a Storage URL directly itself;
+     * Demo fetches the bytes from Storage with its own service credential once per request
+     * and embeds them, the same way Paint embeds its own preview bytes rather than handing a
+     * Runtime a Storage URL it could never use.
      *
      * @return array{resource: array<string, mixed>, node: array<string, mixed>}|null
      */
     private function publishedAudioFor(string $objectId): ?array
     {
         $entry = $this->narrationAudioLedger->get($objectId);
-        if ($entry === null || !is_file($entry['file'])) {
+        if ($entry === null) {
             return null;
         }
 
-        $bytes = file_get_contents($entry['file']);
-        if ($bytes === false) {
+        try {
+            $bytes = $this->storageClient->content($entry['resource_id']);
+        } catch (Throwable) {
             return null;
         }
 

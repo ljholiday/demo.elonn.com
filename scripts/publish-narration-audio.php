@@ -3,11 +3,17 @@
 declare(strict_types=1);
 
 /**
- * Generates and publishes narration audio for every beat's own narration text (dev.elonn
- * canonical/audio.md), across every known script and Runtime variant (SequenceRepository::
- * allScripts()). Narration text in GuidedWalkthrough.php/InvestorPitch.php and their Web
- * counterparts stays the authoritative source -- this script only derives audio from it and
- * never writes back to those files.
+ * Generates narration audio locally, then publishes approved audio to a chosen target
+ * environment's own Demo and Storage Services, entirely over authenticated HTTP (dev.elonn
+ * canonical/audio.md). Narration text in GuidedWalkthrough.php/InvestorPitch.php and their
+ * Web counterparts stays the authoritative source -- this script only derives audio from it
+ * and never writes back to those files.
+ *
+ * Generation (Kokoro, via narration-studio) only ever runs on the machine that has it
+ * installed -- never something a target environment does for itself. Publishing is a
+ * separate step from generation: it never requires deploying code or filesystem access to
+ * the target, only the same authenticated Service-to-Service HTTP every other cross-Service
+ * call on this platform already uses.
  *
  * 1. Builds a narration-studio script file (narration-studio's own JSON format, not an
  *    Elonn-specific one) naming one segment per beat, id = beat's own full Object id
@@ -16,13 +22,26 @@ declare(strict_types=1);
  *    generate or skip-unchanged each segment's WAV into config narration.audio_dir --
  *    narration-studio's own incremental-generation logic decides what actually gets
  *    (re)synthesized; this script never duplicates that decision.
- * 3. For each beat whose resulting WAV's content differs from what the ledger
- *    (narration.ledger_path) last published for it, uploads the bytes to Storage
- *    (StorageClient::create()) and records the new Resource id. A beat already current in
- *    the ledger is left alone -- no redundant Storage write, no new Resource identity for
- *    unchanged content (`resource.md`, Characteristics).
+ * 3. Fetches the publish target's own current narration ledger (GET /demo/narration/ledger,
+ *    admin.elonn-authenticated) to learn which beats it already has current. For each beat
+ *    whose generated WAV content differs from that, uploads the bytes to the target's own
+ *    Storage (StorageClient::create()) and tells the target Demo instance to associate the
+ *    beat with the new Resource (POST /demo/narration/publish) -- the target records that
+ *    itself, on its own disk, from inside its own process. A beat already current there is
+ *    left alone -- no redundant Storage write, no new Resource identity for unchanged
+ *    content (`resource.md`, Characteristics).
  *
  * Usage: php scripts/publish-narration-audio.php
+ *   (publishes to this installation's own Demo/Storage -- today's local-dev behavior)
+ *
+ * To publish to a different target, e.g. production, override the target's own URLs and
+ * credentials (never this installation's config, which always describes itself):
+ *   NARRATION_PUBLISH_DEMO_URL=https://demo.elonn.com \
+ *   NARRATION_PUBLISH_DEMO_TOKEN=<production's own ELONN_ADMIN_DEMO_TOKEN> \
+ *   NARRATION_PUBLISH_STORAGE_RESOURCE_URL=https://storage.elonn.com/resources \
+ *   NARRATION_PUBLISH_STORAGE_TOKEN=<production's own ELONN_DEMO_STORAGE_TOKEN> \
+ *   php scripts/publish-narration-audio.php
+ *
  * Exit codes: 0 all current or published; 1 one or more beats failed to generate or publish.
  */
 
@@ -42,12 +61,11 @@ $config = require BASE_PATH . '/config/config.php';
 
 $narrationConfig = (array) ($config['narration'] ?? []);
 $audioDir = BASE_PATH . '/' . (string) ($narrationConfig['audio_dir'] ?? '');
-$ledgerPath = BASE_PATH . '/' . (string) ($narrationConfig['ledger_path'] ?? '');
 $narrateBin = (string) ($narrationConfig['narrate_bin'] ?? '');
 $voice = (string) ($narrationConfig['voice'] ?? 'af_heart');
 
-if ($audioDir === '' || $ledgerPath === '' || $narrateBin === '') {
-    fwrite(STDERR, "error: narration config (audio_dir/ledger_path/narrate_bin) is incomplete.\n");
+if ($audioDir === '' || $narrateBin === '') {
+    fwrite(STDERR, "error: narration config (audio_dir/narrate_bin) is incomplete.\n");
     exit(1);
 }
 
@@ -57,14 +75,77 @@ if (!is_executable($narrateBin)) {
 }
 
 $storageConfig = (array) ($config['storage_service'] ?? []);
+$serviceAuthConfig = (array) ($config['service_auth'] ?? []);
+
+function demo_publish_env(string $key, string $default = ''): string
+{
+    $value = $_SERVER[$key] ?? $_ENV[$key] ?? $default;
+    return trim((string) $value);
+}
+
+$targetDemoUrl = rtrim(demo_publish_env('NARRATION_PUBLISH_DEMO_URL', (string) ($config['app']['url'] ?? '')), '/');
+$targetDemoToken = demo_publish_env('NARRATION_PUBLISH_DEMO_TOKEN', (string) ($serviceAuthConfig['admin']['token'] ?? ''));
+$targetStorageResourceUrl = rtrim(
+    demo_publish_env('NARRATION_PUBLISH_STORAGE_RESOURCE_URL', (string) ($storageConfig['resource_url'] ?? '')),
+    '/'
+);
+$targetStorageToken = demo_publish_env('NARRATION_PUBLISH_STORAGE_TOKEN', (string) ($storageConfig['token'] ?? ''));
+
+if ($targetDemoUrl === '' || $targetDemoToken === '' || $targetStorageResourceUrl === '' || $targetStorageToken === '') {
+    fwrite(STDERR, "error: publish target is not fully configured (Demo URL/token, Storage URL/token).\n");
+    exit(1);
+}
+
 $storage = new StorageClient(
-    (string) ($storageConfig['resource_url'] ?? ''),
+    $targetStorageResourceUrl,
     new ServiceIdentity(
         (string) ($storageConfig['service_name'] ?? 'demo.elonn'),
-        (string) ($storageConfig['token'] ?? '')
+        $targetStorageToken
     ),
     (int) ($storageConfig['timeout_seconds'] ?? 8)
 );
+
+$demoIdentity = new ServiceIdentity('admin.elonn', $targetDemoToken);
+
+/**
+ * @param array<int, string> $headers
+ * @return array{status: int, body: string}
+ */
+function demo_publish_http(string $method, string $url, array $headers, string $body = ''): array
+{
+    $context = stream_context_create([
+        'http' => [
+            'method' => $method,
+            'header' => implode("\r\n", $headers),
+            'content' => $body,
+            'timeout' => 10,
+            'ignore_errors' => true,
+        ],
+    ]);
+
+    $responseBody = @file_get_contents($url, false, $context);
+    $status = 0;
+    foreach ($http_response_header ?? [] as $header) {
+        if (preg_match('#^HTTP/\S+\s+(\d{3})#', $header, $matches) === 1) {
+            $status = (int) $matches[1];
+        }
+    }
+
+    return ['status' => $status, 'body' => $responseBody === false ? '' : $responseBody];
+}
+
+echo "Publish target: $targetDemoUrl\n";
+$ledgerResponse = demo_publish_http(
+    'GET',
+    $targetDemoUrl . '/demo/narration/ledger',
+    array_merge($demoIdentity->headers(), ['Accept: application/json'])
+);
+if ($ledgerResponse['status'] !== 200) {
+    fwrite(STDERR, "error: could not read the target's current narration ledger (status {$ledgerResponse['status']}): {$ledgerResponse['body']}\n");
+    exit(1);
+}
+$ledgerDecoded = json_decode($ledgerResponse['body'], true);
+$ledger = NarrationAudioLedger::fromEntries(is_array($ledgerDecoded['beats'] ?? null) ? $ledgerDecoded['beats'] : []);
 
 /** @return array<string, string> language -> narration-studio language code */
 function kokoroLanguageCode(string $canonicalLanguage): string
@@ -128,7 +209,6 @@ if ($narrateExit === 3) {
     fwrite(STDERR, "warning: narration-studio reported one or more segment failures; publishing what did generate.\n");
 }
 
-$ledger = NarrationAudioLedger::fromFile($ledgerPath);
 $published = 0;
 $unchanged = 0;
 $failed = [];
@@ -169,12 +249,25 @@ foreach ($segments as $segment) {
         continue;
     }
 
-    $ledger->record($beatId, (string) $resource['id'], $fingerprint, $wavPath);
+    $publishResponse = demo_publish_http(
+        'POST',
+        $targetDemoUrl . '/demo/narration/publish',
+        array_merge($demoIdentity->headers(), ['Content-Type: application/json']),
+        (string) json_encode([
+            'beat_id' => $beatId,
+            'resource_id' => (string) $resource['id'],
+            'fingerprint' => $fingerprint,
+        ])
+    );
+    if ($publishResponse['status'] !== 200) {
+        fwrite(STDERR, "error: $targetDemoUrl rejected publishing '$beatId' (status {$publishResponse['status']}): {$publishResponse['body']}\n");
+        $failed[] = $beatId;
+        continue;
+    }
+
     echo "published: $beatId -> {$resource['id']}\n";
     $published++;
 }
-
-$ledger->save($ledgerPath);
 
 echo "\nPublished: $published  Unchanged: $unchanged  Failed: " . count($failed) . "\n";
 if ($failed !== []) {

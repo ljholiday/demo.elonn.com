@@ -9,17 +9,24 @@ namespace App\Narration;
  * currently has published narration audio, and whether that audio is still current for the
  * beat's present narration text/voice/language/speed (dev.elonn canonical/audio.md).
  *
- * This is derived, environment-specific state (a Storage Resource id is only meaningful
- * against the Storage instance it was published to) -- never committed to version control
- * (see storage/.gitignore), and never the source of narration text itself, which stays
- * authoritative in GuidedWalkthrough.php/InvestorPitch.php and their Web counterparts.
+ * A Resource id is content-addressed (`storage.elonn:sha256:<hash-of-the-bytes>`, Storage's
+ * own ResourceStore::newResourceId()) -- identical regardless of which Storage instance it
+ * was published to. What IS environment-specific is which beats THIS environment's own
+ * Storage instance has actually had audio published to; this ledger is this Service's own
+ * record of that, read and written only through this Service's own HTTP boundary (see
+ * DemoController::publishNarration() and the GET /demo/narration/ledger route) -- never a
+ * file copied or deployed onto another environment's disk, and never the source of narration
+ * text itself, which stays authoritative in GuidedWalkthrough.php/InvestorPitch.php and their
+ * Web counterparts.
  */
 final class NarrationAudioLedger
 {
-    /** @var array<string, array{resource_id: string, fingerprint: string, file: string}> */
+    /** @var array<string, array{resource_id: string, fingerprint: string}> */
     private array $entries;
 
-    /** @param array<string, array{resource_id: string, fingerprint: string, file: string}> $entries */
+    private ?string $path = null;
+
+    /** @param array<string, array{resource_id: string, fingerprint: string}> $entries */
     private function __construct(array $entries)
     {
         $this->entries = $entries;
@@ -28,12 +35,29 @@ final class NarrationAudioLedger
     public static function fromFile(string $path): self
     {
         if (!is_file($path)) {
-            return new self([]);
+            $ledger = new self([]);
+            $ledger->path = $path;
+            return $ledger;
         }
 
         $raw = json_decode((string) file_get_contents($path), true);
         $entries = is_array($raw) && is_array($raw['beats'] ?? null) ? $raw['beats'] : [];
 
+        $ledger = new self(self::validEntries($entries));
+        $ledger->path = $path;
+        return $ledger;
+    }
+
+    /** @param array<string, mixed> $entries */
+    public static function fromEntries(array $entries): self
+    {
+        return new self(self::validEntries($entries));
+    }
+
+    /** @param array<string, mixed> $entries
+     * @return array<string, array{resource_id: string, fingerprint: string}> */
+    private static function validEntries(array $entries): array
+    {
         $valid = [];
         foreach ($entries as $beatId => $entry) {
             if (!is_string($beatId) || !is_array($entry)) {
@@ -41,26 +65,25 @@ final class NarrationAudioLedger
             }
             $resourceId = (string) ($entry['resource_id'] ?? '');
             $fingerprint = (string) ($entry['fingerprint'] ?? '');
-            $file = (string) ($entry['file'] ?? '');
-            if ($resourceId === '' || $fingerprint === '' || $file === '') {
+            if ($resourceId === '' || $fingerprint === '') {
                 continue;
             }
-            $valid[$beatId] = ['resource_id' => $resourceId, 'fingerprint' => $fingerprint, 'file' => $file];
+            $valid[$beatId] = ['resource_id' => $resourceId, 'fingerprint' => $fingerprint];
         }
 
-        return new self($valid);
+        return $valid;
     }
 
-    /** @param array<string, array{resource_id: string, fingerprint: string, file: string}> $entries */
-    public static function fromEntries(array $entries): self
-    {
-        return new self($entries);
-    }
-
-    /** @return array{resource_id: string, fingerprint: string, file: string}|null */
+    /** @return array{resource_id: string, fingerprint: string}|null */
     public function get(string $beatId): ?array
     {
         return $this->entries[$beatId] ?? null;
+    }
+
+    /** @return array<string, array{resource_id: string, fingerprint: string}> */
+    public function toArray(): array
+    {
+        return $this->entries;
     }
 
     public function isCurrent(string $beatId, string $expectedFingerprint): bool
@@ -69,17 +92,25 @@ final class NarrationAudioLedger
         return $entry !== null && $entry['fingerprint'] === $expectedFingerprint;
     }
 
-    public function record(string $beatId, string $resourceId, string $fingerprint, string $file): void
+    public function record(string $beatId, string $resourceId, string $fingerprint): void
     {
-        $this->entries[$beatId] = ['resource_id' => $resourceId, 'fingerprint' => $fingerprint, 'file' => $file];
+        $this->entries[$beatId] = ['resource_id' => $resourceId, 'fingerprint' => $fingerprint];
     }
 
-    public function save(string $path): void
+    /**
+     * Persists to the path this instance was loaded from (fromFile()). Never call this on an
+     * instance built via fromEntries() -- it has no file of its own to write back to.
+     */
+    public function save(): void
     {
+        if ($this->path === null) {
+            throw new \LogicException('This ledger was not loaded from a file and has no path to save to.');
+        }
+
         $payload = json_encode(['beats' => $this->entries], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-        $tmpPath = $path . '.tmp';
+        $tmpPath = $this->path . '.tmp';
         file_put_contents($tmpPath, $payload . "\n");
-        rename($tmpPath, $path);
+        rename($tmpPath, $this->path);
     }
 
     public static function fingerprint(string $text, string $voice, string $language, float $speed): string

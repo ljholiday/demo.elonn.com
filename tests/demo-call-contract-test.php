@@ -7,6 +7,7 @@ require __DIR__ . '/../vendor/autoload.php';
 use App\Controller\DemoController;
 use App\Http\Request;
 use App\Http\Response;
+use App\Narration\NarrationAudioLedger;
 use App\Security\ServiceAuthenticator;
 use App\Security\SignedRequestVerifier;
 use App\Sequence\GuidedWalkthrough;
@@ -168,6 +169,42 @@ $pitchSecondBeatObjectId = $pitchSpatialScriptId . ':' . $pitchSpatialSteps[1]['
 $pitchSecondBeatObject = $pitchAdvanceFromFirst['objects'][0] ?? [];
 $pitchLastBeatAgainObject = $pitchAdvancePastLast['objects'][0] ?? [];
 $pitchLastBeatAgainNext = demo_action_by_id($pitchLastBeatAgainObject['actions'] ?? [], $pitchSpatialLastObjectId . ':next');
+
+// -- dev.elonn canonical/audio.md: published narration audio on a capable Runtime ---------
+$audioFixtureFile = tempnam(sys_get_temp_dir(), 'demo-narration-audio-test-') . '.wav';
+file_put_contents($audioFixtureFile, 'fixture-audio-bytes');
+$audioLedgerEntries = [
+    $spatialFirstObjectId => [
+        'resource_id' => 'storage.elonn:sha256:' . str_repeat('a', 64),
+        'fingerprint' => 'irrelevant-to-this-fixture',
+        'file' => $audioFixtureFile,
+    ],
+];
+
+$audioCapablePresent = demo_call_payload(demo_call_controller($audioLedgerEntries), [
+    'id' => 'call:test:present-spatial-audio-capable',
+    'content' => ['operation' => 'demo.present'],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true, 'native_audio_playback' => true]]],
+], 'conductor.elonn');
+$audioCapableObject = $audioCapablePresent['objects'][0] ?? [];
+$audioCapableBody = $audioCapableObject['content']['body'] ?? [];
+$audioMediaNode = end($audioCapableBody) ?: [];
+
+$audioIncapablePresent = demo_call_payload(demo_call_controller($audioLedgerEntries), [
+    'id' => 'call:test:present-spatial-audio-incapable',
+    'content' => ['operation' => 'demo.present'],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
+], 'conductor.elonn');
+$audioIncapableObject = $audioIncapablePresent['objects'][0] ?? [];
+
+$audioUnpublishedPresent = demo_call_payload(demo_call_controller([]), [
+    'id' => 'call:test:present-spatial-audio-unpublished',
+    'content' => ['operation' => 'demo.present'],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true, 'native_audio_playback' => true]]],
+], 'conductor.elonn');
+$audioUnpublishedObject = $audioUnpublishedPresent['objects'][0] ?? [];
+
+unlink($audioFixtureFile);
 
 $checks = [
     'demo.present with spatial_ui declared returns the first spatial beat as one demo.presentation Object, one carry Placement, no errors' =>
@@ -360,6 +397,32 @@ $checks = [
             },
             true
         ),
+
+    'a published beat on a native_audio_playback Runtime gets a media/audio/playback-native/autoplay body node referencing the published Resource, and no content.narration (dev.elonn canonical/audio.md: never both at once)' =>
+        !array_key_exists('narration', $audioCapableObject['content'] ?? [])
+        && ($audioMediaNode['node'] ?? '') === 'media'
+        && ($audioMediaNode['kind'] ?? '') === 'audio'
+        && ($audioMediaNode['playback'] ?? '') === 'native'
+        && ($audioMediaNode['behavior']['autoplay'] ?? null) === true
+        && ($audioMediaNode['resource_or_object_ref'] ?? '') === $audioLedgerEntries[$spatialFirstObjectId]['resource_id']
+        && in_array($audioLedgerEntries[$spatialFirstObjectId]['resource_id'], $audioCapableObject['resources'] ?? [], true),
+
+    'the published Resource added to the Dataset carries the audio bytes as a data: URI, never a bare Storage URL a Runtime could not authenticate to fetch' =>
+        (($audioCapablePresent['resources'][0]['id'] ?? '') === $audioLedgerEntries[$spatialFirstObjectId]['resource_id'])
+        && (($audioCapablePresent['resources'][0]['type'] ?? '') === 'audio')
+        && str_starts_with((string) ($audioCapablePresent['resources'][0]['content']['source'] ?? ''), 'data:audio/wav;base64,'),
+
+    'a published beat on a Runtime that has not declared native_audio_playback keeps today\'s content.narration-only path unchanged -- no media node, no Resource' =>
+        is_array($audioIncapableObject['content']['narration'] ?? null)
+        && trim((string) ($audioIncapableObject['content']['narration']['text'] ?? '')) !== ''
+        && !in_array('media', array_column($audioIncapableObject['content']['body'] ?? [], 'node'), true)
+        && ($audioIncapablePresent['resources'] ?? null) === [],
+
+    'a native_audio_playback Runtime presenting a beat with no published audio yet still gets content.narration -- never a dead media reference to an unpublished beat' =>
+        is_array($audioUnpublishedObject['content']['narration'] ?? null)
+        && trim((string) ($audioUnpublishedObject['content']['narration']['text'] ?? '')) !== ''
+        && !in_array('media', array_column($audioUnpublishedObject['content']['body'] ?? [], 'node'), true)
+        && ($audioUnpublishedPresent['resources'] ?? null) === [],
 ];
 
 $failed = 0;
@@ -400,14 +463,18 @@ function demo_action_by_id(array $actions, string $id): array
     return [];
 }
 
-function demo_call_controller(): DemoController
+/**
+ * @param array<string, array{resource_id: string, fingerprint: string, file: string}> $narrationAudioEntries
+ */
+function demo_call_controller(array $narrationAudioEntries = []): DemoController
 {
     return new DemoController(
         new ServiceAuthenticator(
             ['admin.elonn' => 'test-admin-demo-token'],
             new SignedRequestVerifier('', ['test-key' => demo_test_public_key()])
         ),
-        new SequenceRepository()
+        new SequenceRepository(),
+        NarrationAudioLedger::fromEntries($narrationAudioEntries)
     );
 }
 

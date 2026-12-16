@@ -1,135 +1,157 @@
 {
-  "service": {
-    "id": "demo.elonn",
-    "name": "Demo",
-    "domain": "demonstration",
-    "purpose": "Owns demonstration content -- sequences, assets, and capability requirements -- and returns one as a canonical Service Dataset for native Runtime presentation."
-  },
-  "contract": {
-    "revision": 4,
-    "published": "2026-12-07T00:00:00Z"
-  },
-  "labels": {},
-  "invocation": {
-    "base_url": "https://demo.elonn.com"
-  },
-  "authentication": {
-    "required": true,
-    "scheme": "elonn-signed-request"
-  },
-  "endpoints": [
-    {
-      "id": "demo.call",
-      "method": "POST",
-      "path": "/demo/call",
-      "purpose": "Accept one authenticated canonical Call for Demo and return one canonical Service Dataset.",
-      "operations": [
-        {
-          "id": "demo.present",
-          "purpose": "Present the first beat of the guided-walkthrough demonstration suited to the calling Runtime's own declared capabilities. Model-selectable: a member may ask directly (\"show me the Elonn demo\", \"introduce me to Elonn\") without first opening the Demo Service Dashboard.",
-          "model_selectable": true,
-          "side_effects": false,
-          "arguments": {}
-        },
-        {
-          "id": "demo.present_investor_pitch",
-          "purpose": "Present the first beat of the investor-pitch demonstration suited to the calling Runtime's own declared capabilities. Model-selectable: a member may ask directly (\"pitch me on Elonn\", \"show me the investor pitch\", \"walk me through the Elonn pitch deck\") without first opening the Demo Service Dashboard.",
-          "model_selectable": true,
-          "side_effects": false,
-          "arguments": {}
-        },
-        {
-          "id": "demo.advance",
-          "purpose": "Move forward one beat from the given beat Object, dispatched by the beat's own `next` Action. Not Model-selectable: it is only ever reached by pressing that Action.",
-          "model_selectable": false,
-          "side_effects": false,
-          "arguments": {
-            "object_id": {"type": "string", "required": true, "source": "context", "context_key": "object_id"}
-          }
-        },
-        {
-          "id": "demo.back",
-          "purpose": "Move back one beat from the given beat Object, dispatched by the beat's own `back` Action. Not Model-selectable: it is only ever reached by pressing that Action.",
-          "model_selectable": false,
-          "side_effects": false,
-          "arguments": {
-            "object_id": {"type": "string", "required": true, "source": "context", "context_key": "object_id"}
-          }
-        }
-      ],
-      "request": {
-        "structure": "Call"
-      },
-      "response": {
-        "structure": "Dataset"
-      },
-      "authorization": [
-        "conductor.elonn"
-      ],
-      "side_effects": false,
-      "privacy": [
-        "Demo receives the calling Runtime's declared capabilities (context.runtime.capabilities) to pick which script to serve. Demo reads no other member data and persists nothing -- demo.advance/demo.back recompute the next beat fresh from the given object_id and the capability-selected script's own fixed order every time, with no record kept of which beat any member was on."
-      ],
-      "errors": [
-        "demo.service_auth_failed",
-        "call.id_required",
-        "call.content_required",
-        "call.context_required",
-        "demo.unsupported_operation",
-        "demo.beat_not_found"
-      ]
-    }
-  ],
-  "structures": {
-    "canonical": [
-      "Call",
-      "Dataset",
-      "Action",
-      "Placement"
-    ],
     "service": {
-      "demo.presentation object": {
-        "canonical_text_fields": {
-          "title": {"type": "string", "meaning": "The demonstration's display name."},
-          "name": {"type": "string", "meaning": "The identifying name. Always empty -- no distinct concept beyond title."},
-          "summary": {"type": "string", "meaning": "A one-line description of the demonstration."},
-          "description": {"type": "string", "meaning": "Always empty -- no distinct concept beyond summary."}
+        "id": "demo.elonn",
+        "name": "Demo",
+        "domain": "demonstration",
+        "purpose": "Owns demonstration content -- sequences, assets, and capability requirements -- and returns one as a canonical Service Dataset for native Runtime presentation."
+    },
+    "contract": {
+        "revision": 4,
+        "published": "2026-12-07T00:00:00Z"
+    },
+    "labels": {},
+    "invocation": {
+        "base_url": "https://demo.elonn.com"
+    },
+    "authentication": {
+        "required": true,
+        "scheme": "elonn-signed-request"
+    },
+    "endpoints": [
+        {
+            "id": "demo.call",
+            "method": "POST",
+            "path": "/demo/call",
+            "purpose": "Accept one authenticated canonical Call for Demo and return one canonical Service Dataset.",
+            "operations": [
+                {
+                    "id": "demo.present",
+                    "purpose": "Present the first beat of the guided-walkthrough demonstration suited to the calling Runtime's own declared capabilities. Model-selectable: a member may ask directly (\"show me the Elonn demo\", \"introduce me to Elonn\") without first opening the Demo Service Dashboard.",
+                    "model_selectable": true,
+                    "side_effects": false,
+                    "arguments": {}
+                },
+                {
+                    "id": "demo.present_investor_pitch",
+                    "purpose": "Present the first beat of the investor-pitch demonstration suited to the calling Runtime's own declared capabilities. Model-selectable: a member may ask directly (\"pitch me on Elonn\", \"show me the investor pitch\", \"walk me through the Elonn pitch deck\") without first opening the Demo Service Dashboard.",
+                    "model_selectable": true,
+                    "side_effects": false,
+                    "arguments": {}
+                },
+                {
+                    "id": "demo.advance",
+                    "purpose": "Move forward one beat from the given beat Object, dispatched by the beat's own `next` Action. Not Model-selectable: it is only ever reached by pressing that Action.",
+                    "model_selectable": false,
+                    "side_effects": false,
+                    "arguments": {
+                        "object_id": {
+                            "type": "string",
+                            "required": true,
+                            "source": "context",
+                            "context_key": "object_id"
+                        }
+                    }
+                },
+                {
+                    "id": "demo.back",
+                    "purpose": "Move back one beat from the given beat Object, dispatched by the beat's own `back` Action. Not Model-selectable: it is only ever reached by pressing that Action.",
+                    "model_selectable": false,
+                    "side_effects": false,
+                    "arguments": {
+                        "object_id": {
+                            "type": "string",
+                            "required": true,
+                            "source": "context",
+                            "context_key": "object_id"
+                        }
+                    }
+                }
+            ],
+            "request": {
+                "structure": "Call"
+            },
+            "response": {
+                "structure": "Dataset"
+            },
+            "authorization": [
+                "conductor.elonn"
+            ],
+            "side_effects": false,
+            "privacy": [
+                "Demo receives the calling Runtime's declared capabilities (context.runtime.capabilities) to pick which script to serve. Demo reads no other member data and persists nothing -- demo.advance/demo.back recompute the next beat fresh from the given object_id and the capability-selected script's own fixed order every time, with no record kept of which beat any member was on."
+            ],
+            "errors": [
+                "demo.service_auth_failed",
+                "call.id_required",
+                "call.content_required",
+                "call.context_required",
+                "demo.unsupported_operation",
+                "demo.beat_not_found"
+            ]
+        }
+    ],
+    "structures": {
+        "canonical": [
+            "Call",
+            "Dataset",
+            "Action",
+            "Placement"
+        ],
+        "service": {
+            "demo.presentation object": {
+                "canonical_text_fields": {
+                    "title": {
+                        "type": "string",
+                        "meaning": "The demonstration's display name."
+                    },
+                    "name": {
+                        "type": "string",
+                        "meaning": "The identifying name. Always empty -- no distinct concept beyond title."
+                    },
+                    "summary": {
+                        "type": "string",
+                        "meaning": "A one-line description of the demonstration."
+                    },
+                    "description": {
+                        "type": "string",
+                        "meaning": "Always empty -- no distinct concept beyond summary."
+                    }
+                },
+                "content": "One beat's own bag of independent, optional presentation primitives -- target{kind,ref} (asset-only), frame{type,relative_to}, position{unit,x,y,z}, animation{effect,duration_ms,easing}, narration{text,language}, suggested_prompt{text} (nudge copy for Entry, never a literal instruction the Runtime submits). A field absent from a given beat is simply not present, never a cue-type enum keyed to any one script. When narration audio has been published for this beat (dev.elonn canonical/audio.md) and the calling Runtime declares native_audio_playback, narration is omitted here and a media/audio/playback-native body node referencing the published Resource carries it instead -- never both for the same beat.",
+                "actions.local": "Exactly two Actions, `back` and `next` (dev.elonn canonical/action.md), each carrying operation_invocation targeting demo.back/demo.advance with this beat's own id as object_id. Disabled with a reason at either end of the script -- there is no beat after the last or before the first. A member presses these themselves; a beat never advances on any signal of its own (a timer, narration finishing, or a platform event)."
+            }
+        }
+    },
+    "errors": [
+        {
+            "code": "demo.service_auth_failed",
+            "class": "auth",
+            "message": "Authenticated Conductor service request is required."
         },
-        "content": "One beat's own bag of independent, optional presentation primitives -- target{kind,ref} (asset-only), frame{type,relative_to}, position{unit,x,y,z}, animation{effect,duration_ms,easing}, narration{text,language}, suggested_prompt{text} (nudge copy for Entry, never a literal instruction the Runtime submits). A field absent from a given beat is simply not present, never a cue-type enum keyed to any one script.",
-        "actions.local": "Exactly two Actions, `back` and `next` (dev.elonn canonical/action.md), each carrying operation_invocation targeting demo.back/demo.advance with this beat's own id as object_id. Disabled with a reason at either end of the script -- there is no beat after the last or before the first. A member presses these themselves; a beat never advances on any signal of its own (a timer, narration finishing, or a platform event)."
-      }
-    }
-  },
-  "errors": [
-    {
-      "code": "demo.service_auth_failed",
-      "class": "auth",
-      "message": "Authenticated Conductor service request is required."
-    },
-    {
-      "code": "call.id_required",
-      "class": "contract",
-      "message": "Call.id is required."
-    },
-    {
-      "code": "call.content_required",
-      "class": "contract",
-      "message": "Call.content is required."
-    },
-    {
-      "code": "call.context_required",
-      "class": "contract",
-      "message": "Call.context is required."
-    },
-    {
-      "code": "demo.unsupported_operation",
-      "class": "unsupported",
-      "message": "Demo supports operations demo.present, demo.present_investor_pitch, demo.advance, and demo.back."
-    },
-    {
-      "code": "demo.beat_not_found",
-      "class": "processing",
-      "message": "The referenced beat is not part of the current demonstration."
-    }
-  ]
+        {
+            "code": "call.id_required",
+            "class": "contract",
+            "message": "Call.id is required."
+        },
+        {
+            "code": "call.content_required",
+            "class": "contract",
+            "message": "Call.content is required."
+        },
+        {
+            "code": "call.context_required",
+            "class": "contract",
+            "message": "Call.context is required."
+        },
+        {
+            "code": "demo.unsupported_operation",
+            "class": "unsupported",
+            "message": "Demo supports operations demo.present, demo.present_investor_pitch, demo.advance, and demo.back."
+        },
+        {
+            "code": "demo.beat_not_found",
+            "class": "processing",
+            "message": "The referenced beat is not part of the current demonstration."
+        }
+    ]
 }

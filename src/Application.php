@@ -12,6 +12,7 @@ use App\Environment\DemoEnvironmentSync;
 use App\Http\Request;
 use App\Http\Response;
 use App\Http\Router;
+use App\Narration\NarrationAudioLedger;
 use App\Security\ApiAuthClient;
 use App\Security\OperatorAuthenticator;
 use App\Security\ServiceAuthenticator;
@@ -41,7 +42,8 @@ final class Application
             new ServiceAuthenticator([
                 'admin.elonn' => (string) ($this->config['service_auth']['admin']['token'] ?? ''),
             ], new SignedRequestVerifier((string) ($this->config['service_auth']['conductor_keys_url'] ?? ''))),
-            new SequenceRepository()
+            new SequenceRepository(),
+            NarrationAudioLedger::fromFile($this->basePath . '/' . (string) ($this->config['narration']['ledger_path'] ?? ''))
         );
 
         $apiBaseUrl = (string) ($this->config['services']['api_base_url'] ?? '');

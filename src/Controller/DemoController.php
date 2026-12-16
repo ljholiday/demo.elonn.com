@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Http\Request;
 use App\Http\Response;
+use App\Narration\NarrationAudioLedger;
 use App\Security\ServiceAuthenticator;
 use App\Sequence\GuidedWalkthrough;
 use App\Sequence\GuidedWalkthroughWeb;
@@ -19,6 +20,7 @@ final class DemoController
     public function __construct(
         private readonly ServiceAuthenticator $serviceAuthenticator,
         private readonly SequenceRepository $sequenceRepository,
+        private readonly NarrationAudioLedger $narrationAudioLedger,
     ) {
     }
 
@@ -278,8 +280,18 @@ final class DemoController
 
         $narrationText = (string) ($beat['narration']['text'] ?? 'A guided walkthrough of Elonn.');
 
+        // dev.elonn canonical/audio.md: prerecorded narration audio and speech synthesis are
+        // never both requested for the same text. A capability-declaring, published beat gets
+        // the media/autoplay node and no `content.narration` (nothing left for a Runtime's
+        // speakNarrationFor()-style mechanism to read); anything else keeps today's
+        // content.narration-only path unchanged -- never a reference an unpublished beat or an
+        // incapable Runtime cannot resolve.
+        $audio = ($this->callCapabilities($call)['native_audio_playback'] ?? false) === true
+            ? $this->publishedAudioFor($objectId)
+            : null;
+
         $content = array_filter([
-            'narration' => $beat['narration'] ?? null,
+            'narration' => $audio === null ? ($beat['narration'] ?? null) : null,
             'suggested_prompt' => $beat['suggested_prompt'] ?? null,
             'target' => $beat['target'] ?? null,
             'frame' => $beat['frame'] ?? null,
@@ -297,7 +309,7 @@ final class DemoController
             // (dev.elonn canonical/object.md, Content presentation) -- a Runtime that recognizes
             // `layout` renders them in a row; one that does not falls back to its own default
             // and still renders both, in the same order, just not side by side.
-            'body' => [
+            'body' => array_values(array_filter([
                 [
                     'node' => 'group',
                     'presentation' => ['layout' => 'row'],
@@ -307,7 +319,8 @@ final class DemoController
                     ],
                 ],
                 ['node' => 'paragraph', 'text' => $narrationText],
-            ],
+                $audio['node'] ?? null,
+            ], static fn (mixed $value): bool => $value !== null)),
         ], static fn (mixed $value): bool => $value !== null);
 
         $object = [
@@ -322,7 +335,7 @@ final class DemoController
             'summary' => '',
             'description' => '',
             'content' => $content,
-            'resources' => [],
+            'resources' => $audio === null ? [] : [(string) $audio['resource']['id']],
             'actions' => $actions,
         ];
 
@@ -346,7 +359,7 @@ final class DemoController
             [],
             [],
             [],
-            [],
+            $audio === null ? [] : [$audio['resource']],
             [],
             [
                 'service' => 'demo',
@@ -360,6 +373,50 @@ final class DemoController
             ],
             [$placement]
         );
+    }
+
+    /**
+     * A beat's currently-published narration audio (dev.elonn canonical/audio.md), as a
+     * `resource` to add to this Dataset's flat `resources` and a `media`/`behavior.autoplay`
+     * body node referencing it -- or null when scripts/publish-narration-audio.php has not
+     * (yet) published anything for this beat. The audio bytes are embedded directly as a
+     * `data:` URI (resource.md: content "may be represented by retrieval information rather
+     * than embedded bytes" -- the converse also holds) because Storage requires first-party
+     * service authentication on every route, including content retrieval, so a Runtime
+     * cannot fetch a Storage URL directly itself; Demo already has the bytes on local disk
+     * from its own publish step and reads them once per request, the same way Paint embeds
+     * its own preview bytes rather than handing a Runtime a Storage URL it could never use.
+     *
+     * @return array{resource: array<string, mixed>, node: array<string, mixed>}|null
+     */
+    private function publishedAudioFor(string $objectId): ?array
+    {
+        $entry = $this->narrationAudioLedger->get($objectId);
+        if ($entry === null || !is_file($entry['file'])) {
+            return null;
+        }
+
+        $bytes = file_get_contents($entry['file']);
+        if ($bytes === false) {
+            return null;
+        }
+
+        $resource = [
+            'id' => $entry['resource_id'],
+            'type' => 'audio',
+            'content' => ['source' => 'data:audio/wav;base64,' . base64_encode($bytes)],
+            'actions' => [],
+        ];
+
+        $node = [
+            'node' => 'media',
+            'kind' => 'audio',
+            'resource_or_object_ref' => $entry['resource_id'],
+            'playback' => 'native',
+            'behavior' => ['autoplay' => true],
+        ];
+
+        return ['resource' => $resource, 'node' => $node];
     }
 
     /**

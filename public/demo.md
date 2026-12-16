@@ -76,6 +76,14 @@ Every operation returns the same shape -- one beat:
   (`dev.elonn canonical/action.md`), each with `operation_invocation` targeting
   `demo.back`/`demo.advance` and this beat's own id as `object_id`. Disabled with a reason at
   either end of a script -- there is no beat after the last or before the first.
+- When this beat's narration audio has been published (`scripts/publish-narration-audio.php`,
+  `dev.elonn canonical/audio.md`) and the calling Runtime declares `native_audio_playback` in
+  `context.runtime.capabilities`, `content.narration` is omitted and a `media{kind:"audio",
+  resource_or_object_ref,playback:"native"}` body node with `behavior.autoplay` is added
+  instead, with a matching `audio` Resource added to the Dataset's `resources` -- never both
+  the text-to-speech path and the prerecorded-audio path for the same beat. A beat not yet
+  published, or a Runtime that has not declared the capability, gets `content.narration` as
+  above, unchanged.
 
 A beat never carries any other `operation_invocation`, and never auto-advances on any signal of
 its own (a timer, narration finishing, or a platform event): the member reads or hears a beat's

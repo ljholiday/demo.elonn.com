@@ -5,14 +5,17 @@ Demo is Elonn's demonstration-presentation Service.
 It accepts authenticated canonical Calls from Conductor and returns one of its demonstration
 scripts one beat at a time: a single `demo.presentation` Object carrying that beat's own
 presentation primitives, plus `back`/`next` Actions that move to the adjacent beat. Demo owns
-demonstration content, progression, and per-Runtime script selection only; executing a beat --
-spatial placement, animation, narration -- is entirely the Runtime's own native responsibility,
-exercised through the same generic Action-rendering/dispatch path every other Service's Actions
-already use. A beat only reacts to the kind of thing the member actually did; it never
-hardcodes which Object, search result, or Service response that was.
+demonstration content and progression only; executing a beat -- spatial placement, animation,
+narration -- is entirely the Runtime's own native responsibility, exercised through the same
+generic Action-rendering/dispatch path every other Service's Actions already use. A beat only
+reacts to the kind of thing the member actually did; it never hardcodes which Object, search
+result, or Service response that was.
 
-Demo currently owns two scripts, each with a spatial and a flat variant: the **guided
-walkthrough** (`demo.present`) and the **investor pitch** (`demo.present_investor_pitch`). The
+Demo currently owns two scripts, each one canonical script served identically to every calling
+Runtime: the **guided walkthrough** (`demo.present`) and the **investor pitch**
+(`demo.present_investor_pitch`). A beat is a bag of independent, optional primitives -- a
+Runtime renders whichever of `target`/`frame`/`position`/`animation` it can realize and
+disregards the rest; narration and suggested_prompt apply to every Runtime equally. The
 investor pitch's narrative content -- market, traction, team, ask -- is draft placeholder
 content for a separate pitch-deck project, not Elonn's actual investor materials.
 
@@ -20,8 +23,8 @@ content for a separate pitch-deck project, not Elonn's actual investor materials
 
 - Service id: `demo.elonn`
 - Domain: `demonstration`
-- Revision: `4`
-- Published: `2026-12-07T00:00:00Z`
+- Revision: `5`
+- Published: `2026-12-17T00:00:00Z`
 - Canonical JSON: `https://demo.elonn.com/demo.json`
 - Service Publication: `https://demo.elonn.com/demo-publication.json`
 
@@ -48,20 +51,24 @@ beat's own `next`/`back` Action. Each takes one argument, `object_id` (`source: 
 `social.event.rsvp` already uses), resolved by Conductor from the Action's own
 `operation_invocation.object_id`.
 
-## Per-Runtime script selection
+## Script selection
 
-Every Call Conductor sends to a Service already carries the originating Runtime's declared
-capabilities, forwarded from `context.runtime.capabilities`. `demo.present` and
-`demo.present_investor_pitch` each read it to pick that script's own spatial or flat variant
-(`SequenceRepository::scriptForRuntime()`): the spatial-capable variant when `spatial_ui` is
-declared true, the flat-screen variant otherwise.
+`demo.present` and `demo.present_investor_pitch` each serve that family's one canonical script
+(`SequenceRepository::scriptForFamily()`) to every calling Runtime -- script selection does not
+vary by the calling Runtime's declared capabilities. A beat is a bag of independent, optional
+presentation primitives; a Runtime realizes whichever of them it supports and disregards the
+rest, the same discipline that already governs every other canonical content primitive
+(`dev.elonn canonical/object.md`).
 
 Every beat Object id Demo builds carries its own script's id as a literal prefix
-(`{script id}:{beat id}`), so `demo.advance`/`demo.back` recover which script and variant a given
-beat belongs to from the `object_id` itself (`SequenceRepository::scriptForObjectId()`) and
-locate the beat by id within that script's own fixed order -- a pure function of `object_id`
-alone, independent of the calling Call's own capabilities. Demo keeps no record of which beat any
-member was on.
+(`{script id}:{beat id}`), so `demo.advance`/`demo.back` recover which script a given beat
+belongs to from the `object_id` itself (`SequenceRepository::scriptForObjectId()`) and locate the
+beat by id within that script's own fixed order -- a pure function of `object_id` alone. Demo
+keeps no record of which beat any member was on.
+
+Demo still reads the calling Runtime's declared capabilities from `context.runtime.capabilities`
+for one unrelated purpose: deciding whether to serve published narration audio instead of text
+narration for a beat (`native_audio_playback`, see Representation below).
 
 ## Representation
 

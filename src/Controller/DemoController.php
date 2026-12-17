@@ -9,9 +9,7 @@ use App\Http\Response;
 use App\Narration\NarrationAudioLedger;
 use App\Security\ServiceAuthenticator;
 use App\Sequence\GuidedWalkthrough;
-use App\Sequence\GuidedWalkthroughWeb;
 use App\Sequence\InvestorPitch;
-use App\Sequence\InvestorPitchWeb;
 use App\Sequence\SequenceRepository;
 use App\Storage\StorageClient;
 use Throwable;
@@ -162,10 +160,8 @@ final class DemoController
             ], 401);
         }
 
-        $spatialSteps = GuidedWalkthrough::steps();
-        $webSteps = GuidedWalkthroughWeb::steps();
-        $pitchSpatialSteps = InvestorPitch::steps();
-        $pitchWebSteps = InvestorPitchWeb::steps();
+        $walkthroughSteps = GuidedWalkthrough::steps();
+        $pitchSteps = InvestorPitch::steps();
 
         return Response::json([
             'component' => 'demo.elonn',
@@ -175,18 +171,14 @@ final class DemoController
             'health' => [
                 'state' => 'healthy',
                 'checks' => [
-                    ['name' => 'spatial_script', 'state' => 'healthy', 'detail' => count($spatialSteps) . ' beats loaded.'],
-                    ['name' => 'web_script', 'state' => 'healthy', 'detail' => count($webSteps) . ' beats loaded.'],
-                    ['name' => 'investor_pitch_spatial_script', 'state' => 'healthy', 'detail' => count($pitchSpatialSteps) . ' beats loaded.'],
-                    ['name' => 'investor_pitch_web_script', 'state' => 'healthy', 'detail' => count($pitchWebSteps) . ' beats loaded.'],
+                    ['name' => 'guided_walkthrough_script', 'state' => 'healthy', 'detail' => count($walkthroughSteps) . ' beats loaded.'],
+                    ['name' => 'investor_pitch_script', 'state' => 'healthy', 'detail' => count($pitchSteps) . ' beats loaded.'],
                 ],
             ],
             'configuration' => [
                 'inspectable' => [
-                    'spatial_script_id' => GuidedWalkthrough::id(),
-                    'web_script_id' => GuidedWalkthroughWeb::id(),
-                    'investor_pitch_spatial_script_id' => InvestorPitch::id(),
-                    'investor_pitch_web_script_id' => InvestorPitchWeb::id(),
+                    'guided_walkthrough_script_id' => GuidedWalkthrough::id(),
+                    'investor_pitch_script_id' => InvestorPitch::id(),
                 ],
                 'mutable' => [],
             ],
@@ -263,10 +255,7 @@ final class DemoController
      */
     private function presentDataset(array $call): array
     {
-        $script = $this->sequenceRepository->scriptForRuntime(
-            $this->callCapabilities($call),
-            SequenceRepository::GUIDED_WALKTHROUGH
-        );
+        $script = $this->sequenceRepository->scriptForFamily(SequenceRepository::GUIDED_WALKTHROUGH);
 
         return $this->beatDataset($call, $script, 0);
     }
@@ -277,10 +266,7 @@ final class DemoController
      */
     private function presentInvestorPitchDataset(array $call): array
     {
-        $script = $this->sequenceRepository->scriptForRuntime(
-            $this->callCapabilities($call),
-            SequenceRepository::INVESTOR_PITCH
-        );
+        $script = $this->sequenceRepository->scriptForFamily(SequenceRepository::INVESTOR_PITCH);
 
         return $this->beatDataset($call, $script, 0);
     }
@@ -291,9 +277,8 @@ final class DemoController
      * social.elonn.local's social.event.rsvp already gets its object_id -- Conductor's
      * ServicePlanner resolves a `context`-sourced argument from the dispatched Action's own
      * operation_invocation.object_id) and that id's own script's fixed order
-     * (SequenceRepository::scriptForObjectId() -- the id already names its script, so which
-     * script is in play no longer needs re-deriving from capabilities once more than one script
-     * exists). Demo keeps no record of which beat any member was on.
+     * (SequenceRepository::scriptForObjectId() -- the id already names its script). Demo keeps
+     * no record of which beat any member was on.
      *
      * @param array<string, mixed> $call
      * @return array<string, mixed>

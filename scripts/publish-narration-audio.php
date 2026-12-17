@@ -5,9 +5,9 @@ declare(strict_types=1);
 /**
  * Generates narration audio locally, then publishes approved audio to a chosen target
  * environment's own Demo and Storage Services, entirely over authenticated HTTP (dev.elonn
- * canonical/audio.md). Narration text in GuidedWalkthrough.php/InvestorPitch.php and their
- * Web counterparts stays the authoritative source -- this script only derives audio from it
- * and never writes back to those files.
+ * canonical/audio.md). Narration text in GuidedWalkthrough.php/InvestorPitch.php stays the
+ * authoritative source -- this script only derives audio from it and never writes back to
+ * those files.
  *
  * Generation (Kokoro, via narration-studio) only ever runs on the machine that has it
  * installed -- never something a target environment does for itself. Publishing is a

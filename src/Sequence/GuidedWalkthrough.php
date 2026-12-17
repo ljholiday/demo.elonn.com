@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Sequence;
 
 /**
- * The spatial-capable demonstration content, served to a Runtime whose declared capabilities
- * include `spatial_ui` (SequenceRepository::scriptForRuntime()). Demo owns each beat's Object
- * instance, not the vocabulary. Every beat is a bag of independent, optional primitives
+ * The guided-walkthrough demonstration content, served identically to every calling Runtime
+ * (SequenceRepository::scriptForFamily()). Demo owns each beat's Object instance, not the
+ * vocabulary. Every beat is a bag of independent, optional primitives
  * (narration/suggested_prompt/target/frame/position/animation) -- never a cue-type enum keyed to
- * this one script.
+ * this one script; a Runtime realizes whichever primitives it supports and disregards the rest.
  *
  * A beat never names a pre-known Object id, and never advances itself: no beat auto-advances via
  * a timer, narration finishing, or any platform event. Its own `next`/`back` Actions

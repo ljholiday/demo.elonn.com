@@ -13,9 +13,7 @@ use App\Security\ServiceAuthenticator;
 use App\Security\ServiceIdentity;
 use App\Security\SignedRequestVerifier;
 use App\Sequence\GuidedWalkthrough;
-use App\Sequence\GuidedWalkthroughWeb;
 use App\Sequence\InvestorPitch;
-use App\Sequence\InvestorPitchWeb;
 use App\ServiceDescriptor;
 use App\Sequence\SequenceRepository;
 use App\Storage\StorageClient;
@@ -30,30 +28,26 @@ if ($testStorage === null) {
     exit(0);
 }
 
-$spatialSteps = GuidedWalkthrough::steps();
-$webSteps = GuidedWalkthroughWeb::steps();
-$spatialScriptId = GuidedWalkthrough::id();
-$webScriptId = GuidedWalkthroughWeb::id();
-$spatialFirstObjectId = $spatialScriptId . ':' . $spatialSteps[0]['id'];
-$spatialLastObjectId = $spatialScriptId . ':' . $spatialSteps[count($spatialSteps) - 1]['id'];
-$webFirstObjectId = $webScriptId . ':' . $webSteps[0]['id'];
+$walkthroughSteps = GuidedWalkthrough::steps();
+$walkthroughScriptId = GuidedWalkthrough::id();
+$walkthroughFirstObjectId = $walkthroughScriptId . ':' . $walkthroughSteps[0]['id'];
+$walkthroughLastObjectId = $walkthroughScriptId . ':' . $walkthroughSteps[count($walkthroughSteps) - 1]['id'];
 
-$pitchSpatialSteps = InvestorPitch::steps();
-$pitchWebSteps = InvestorPitchWeb::steps();
-$pitchSpatialScriptId = InvestorPitch::id();
-$pitchWebScriptId = InvestorPitchWeb::id();
-$pitchSpatialFirstObjectId = $pitchSpatialScriptId . ':' . $pitchSpatialSteps[0]['id'];
-$pitchSpatialLastObjectId = $pitchSpatialScriptId . ':' . $pitchSpatialSteps[count($pitchSpatialSteps) - 1]['id'];
-$pitchWebFirstObjectId = $pitchWebScriptId . ':' . $pitchWebSteps[0]['id'];
+$pitchSteps = InvestorPitch::steps();
+$pitchScriptId = InvestorPitch::id();
+$pitchFirstObjectId = $pitchScriptId . ':' . $pitchSteps[0]['id'];
+$pitchLastObjectId = $pitchScriptId . ':' . $pitchSteps[count($pitchSteps) - 1]['id'];
 
-$spatialPresent = demo_call_payload(demo_call_controller(), [
-    'id' => 'call:test:present-spatial',
+$walkthroughPresent = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:present',
     'content' => ['operation' => 'demo.present'],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
 ], 'conductor.elonn');
 
-$webPresent = demo_call_payload(demo_call_controller(), [
-    'id' => 'call:test:present-web',
+// A flat-screen Runtime (no spatial_ui) gets the identical script, not a different one --
+// SequenceRepository no longer branches on declared capabilities at all.
+$walkthroughPresentFlat = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:present-flat',
     'content' => ['operation' => 'demo.present'],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => false]]],
 ], 'conductor.elonn');
@@ -66,25 +60,25 @@ $noRuntimeContextCall = demo_call_payload(demo_call_controller(), [
 
 $advanceFromFirstA = demo_call_payload(demo_call_controller(), [
     'id' => 'call:test:advance-a',
-    'content' => ['operation' => 'demo.advance', 'object_id' => $spatialFirstObjectId],
+    'content' => ['operation' => 'demo.advance', 'object_id' => $walkthroughFirstObjectId],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
 ], 'conductor.elonn');
 
 $advanceFromFirstB = demo_call_payload(demo_call_controller(), [
     'id' => 'call:test:advance-b',
-    'content' => ['operation' => 'demo.advance', 'object_id' => $spatialFirstObjectId],
+    'content' => ['operation' => 'demo.advance', 'object_id' => $walkthroughFirstObjectId],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
 ], 'conductor.elonn');
 
 $backFromFirst = demo_call_payload(demo_call_controller(), [
     'id' => 'call:test:back-from-first',
-    'content' => ['operation' => 'demo.back', 'object_id' => $spatialFirstObjectId],
+    'content' => ['operation' => 'demo.back', 'object_id' => $walkthroughFirstObjectId],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
 ], 'conductor.elonn');
 
 $advancePastLast = demo_call_payload(demo_call_controller(), [
     'id' => 'call:test:advance-past-last',
-    'content' => ['operation' => 'demo.advance', 'object_id' => $spatialLastObjectId],
+    'content' => ['operation' => 'demo.advance', 'object_id' => $walkthroughLastObjectId],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
 ], 'conductor.elonn');
 
@@ -94,30 +88,27 @@ $beatNotFound = demo_call_payload(demo_call_controller(), [
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
 ], 'conductor.elonn');
 
-$pitchSpatialPresent = demo_call_payload(demo_call_controller(), [
-    'id' => 'call:test:pitch-present-spatial',
+$pitchPresent = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:pitch-present',
     'content' => ['operation' => 'demo.present_investor_pitch'],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
 ], 'conductor.elonn');
 
-$pitchWebPresent = demo_call_payload(demo_call_controller(), [
-    'id' => 'call:test:pitch-present-web',
+$pitchPresentFlat = demo_call_payload(demo_call_controller(), [
+    'id' => 'call:test:pitch-present-flat',
     'content' => ['operation' => 'demo.present_investor_pitch'],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => false]]],
 ], 'conductor.elonn');
 
 $pitchAdvanceFromFirst = demo_call_payload(demo_call_controller(), [
     'id' => 'call:test:pitch-advance',
-    'content' => ['operation' => 'demo.advance', 'object_id' => $pitchSpatialFirstObjectId],
-    // Deliberately mismatched spatial_ui from the Call that first presented this beat -- proves
-    // the script in play is read from object_id (SequenceRepository::scriptForObjectId()), never
-    // re-derived from the calling Runtime's own declared capabilities.
+    'content' => ['operation' => 'demo.advance', 'object_id' => $pitchFirstObjectId],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => false]]],
 ], 'conductor.elonn');
 
 $pitchAdvancePastLast = demo_call_payload(demo_call_controller(), [
     'id' => 'call:test:pitch-advance-past-last',
-    'content' => ['operation' => 'demo.advance', 'object_id' => $pitchSpatialLastObjectId],
+    'content' => ['operation' => 'demo.advance', 'object_id' => $pitchLastObjectId],
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
 ], 'conductor.elonn');
 
@@ -160,35 +151,35 @@ $presentInvestorPitchOperation = demo_operation($operations, 'demo.present_inves
 $advanceOperation = demo_operation($operations, 'demo.advance');
 $backOperation = demo_operation($operations, 'demo.back');
 
-$spatialObject = $spatialPresent['objects'][0] ?? [];
-$spatialActions = $spatialObject['actions'] ?? [];
-$spatialBack = demo_action_by_id($spatialActions, $spatialFirstObjectId . ':back');
-$spatialNext = demo_action_by_id($spatialActions, $spatialFirstObjectId . ':next');
+$walkthroughObject = $walkthroughPresent['objects'][0] ?? [];
+$walkthroughActions = $walkthroughObject['actions'] ?? [];
+$walkthroughBack = demo_action_by_id($walkthroughActions, $walkthroughFirstObjectId . ':back');
+$walkthroughNext = demo_action_by_id($walkthroughActions, $walkthroughFirstObjectId . ':next');
 
-$webObject = $webPresent['objects'][0] ?? [];
+$walkthroughFlatObject = $walkthroughPresentFlat['objects'][0] ?? [];
 
-$secondBeatObjectId = $spatialScriptId . ':' . $spatialSteps[1]['id'];
+$secondBeatObjectId = $walkthroughScriptId . ':' . $walkthroughSteps[1]['id'];
 $secondBeatObject = $advanceFromFirstA['objects'][0] ?? [];
 $secondBeatActions = $secondBeatObject['actions'] ?? [];
 
 $lastBeatAgainObject = $advancePastLast['objects'][0] ?? [];
-$lastBeatAgainNext = demo_action_by_id($lastBeatAgainObject['actions'] ?? [], $spatialLastObjectId . ':next');
+$lastBeatAgainNext = demo_action_by_id($lastBeatAgainObject['actions'] ?? [], $walkthroughLastObjectId . ':next');
 
 $backFromFirstObject = $backFromFirst['objects'][0] ?? [];
 
-$pitchSpatialObject = $pitchSpatialPresent['objects'][0] ?? [];
-$pitchWebObject = $pitchWebPresent['objects'][0] ?? [];
-$pitchSecondBeatObjectId = $pitchSpatialScriptId . ':' . $pitchSpatialSteps[1]['id'];
+$pitchObject = $pitchPresent['objects'][0] ?? [];
+$pitchFlatObject = $pitchPresentFlat['objects'][0] ?? [];
+$pitchSecondBeatObjectId = $pitchScriptId . ':' . $pitchSteps[1]['id'];
 $pitchSecondBeatObject = $pitchAdvanceFromFirst['objects'][0] ?? [];
 $pitchLastBeatAgainObject = $pitchAdvancePastLast['objects'][0] ?? [];
-$pitchLastBeatAgainNext = demo_action_by_id($pitchLastBeatAgainObject['actions'] ?? [], $pitchSpatialLastObjectId . ':next');
+$pitchLastBeatAgainNext = demo_action_by_id($pitchLastBeatAgainObject['actions'] ?? [], $pitchLastObjectId . ':next');
 
 // -- dev.elonn canonical/audio.md: published narration audio on a capable Runtime ---------
 // A real Resource, really uploaded to the configured Storage, so publishedAudioFor() really
 // fetches it back over authenticated HTTP rather than trusting an untested fixture id.
 $audioFixtureResource = $testStorage->create('audio/wav', 'fixture-audio-bytes');
 $audioLedgerEntries = [
-    $spatialFirstObjectId => [
+    $walkthroughFirstObjectId => [
         'resource_id' => (string) $audioFixtureResource['id'],
         'fingerprint' => 'irrelevant-to-this-fixture',
     ],
@@ -218,20 +209,21 @@ $audioUnpublishedPresent = demo_call_payload(demo_call_controller([], $testStora
 $audioUnpublishedObject = $audioUnpublishedPresent['objects'][0] ?? [];
 
 $checks = [
-    'demo.present with spatial_ui declared returns the first spatial beat as one demo.presentation Object, one carry Placement, no errors' =>
-        demo_is_dataset($spatialPresent)
-        && ($spatialPresent['errors'] ?? null) === []
-        && count($spatialPresent['objects'] ?? []) === 1
-        && count($spatialPresent['placements'] ?? []) === 1
-        && ($spatialObject['id'] ?? '') === $spatialFirstObjectId
-        && ($spatialObject['type'] ?? '') === 'demo.presentation'
-        && ($spatialPresent['placements'][0]['content']['object'] ?? '') === $spatialFirstObjectId,
+    'demo.present returns the first guided-walkthrough beat as one demo.presentation Object, one carry Placement, no errors' =>
+        demo_is_dataset($walkthroughPresent)
+        && ($walkthroughPresent['errors'] ?? null) === []
+        && count($walkthroughPresent['objects'] ?? []) === 1
+        && count($walkthroughPresent['placements'] ?? []) === 1
+        && ($walkthroughObject['id'] ?? '') === $walkthroughFirstObjectId
+        && ($walkthroughObject['type'] ?? '') === 'demo.presentation'
+        && ($walkthroughPresent['placements'][0]['content']['object'] ?? '') === $walkthroughFirstObjectId,
 
-    'demo.present with spatial_ui absent returns the first beat of the web script instead' =>
-        ($webObject['id'] ?? '') === $webFirstObjectId,
+    'demo.present returns the identical beat Object regardless of the calling Runtime\'s declared spatial_ui capability -- SequenceRepository serves one canonical script to every Runtime' =>
+        ($walkthroughFlatObject['id'] ?? '') === $walkthroughFirstObjectId
+        && ($walkthroughFlatObject['content'] ?? null) === ($walkthroughObject['content'] ?? null),
 
-    'a Call with no runtime context at all defaults to the web script, not a crash' =>
-        ($noRuntimeContextCall['objects'][0]['id'] ?? '') === $webFirstObjectId
+    'a Call with no runtime context at all still returns the first guided-walkthrough beat, not a crash' =>
+        ($noRuntimeContextCall['objects'][0]['id'] ?? '') === $walkthroughFirstObjectId
         && ($noRuntimeContextCall['errors'] ?? null) === [],
 
     // summary is legitimately blank here (object.md, Canonical text fields: "empty allowed,
@@ -241,35 +233,35 @@ $checks = [
     // (decision.summary_is_descriptive_not_a_content_excerpt_20261024), which would otherwise
     // always put the stale/old copy of this text above the actions regardless of body's order.
     'the demo.presentation Object declares all four canonical text fields independently at the top level' =>
-        is_string($spatialObject['title'] ?? null) && ($spatialObject['title'] ?? '') !== ''
-        && ($spatialObject['name'] ?? null) === ''
-        && ($spatialObject['summary'] ?? null) === ''
-        && ($spatialObject['description'] ?? null) === '',
+        is_string($walkthroughObject['title'] ?? null) && ($walkthroughObject['title'] ?? '') !== ''
+        && ($walkthroughObject['name'] ?? null) === ''
+        && ($walkthroughObject['summary'] ?? null) === ''
+        && ($walkthroughObject['description'] ?? null) === '',
 
     "the beat's own content.body places a Back/Next group before its narration paragraph, in that "
         . 'order -- the one way a Service controls Actions-before-content without any Runtime '
         . 'deciding it (dev.elonn canonical/object.md, Content body), grouped side by side via the '
         . "group node's own presentation.layout (dev.elonn canonical/object.md, Content presentation)" =>
-        count($spatialObject['content']['body'] ?? []) === 2
-        && ($spatialObject['content']['body'][0]['node'] ?? '') === 'group'
-        && ($spatialObject['content']['body'][0]['presentation'] ?? null) === ['layout' => 'row']
-        && ($spatialObject['content']['body'][0]['content'][0] ?? null) === ['node' => 'action', 'action_id' => $spatialFirstObjectId . ':back']
-        && ($spatialObject['content']['body'][0]['content'][1] ?? null) === ['node' => 'action', 'action_id' => $spatialFirstObjectId . ':next']
-        && ($spatialObject['content']['body'][1]['node'] ?? '') === 'paragraph'
-        && trim((string) ($spatialObject['content']['body'][1]['text'] ?? '')) !== '',
+        count($walkthroughObject['content']['body'] ?? []) === 2
+        && ($walkthroughObject['content']['body'][0]['node'] ?? '') === 'group'
+        && ($walkthroughObject['content']['body'][0]['presentation'] ?? null) === ['layout' => 'row']
+        && ($walkthroughObject['content']['body'][0]['content'][0] ?? null) === ['node' => 'action', 'action_id' => $walkthroughFirstObjectId . ':back']
+        && ($walkthroughObject['content']['body'][0]['content'][1] ?? null) === ['node' => 'action', 'action_id' => $walkthroughFirstObjectId . ':next']
+        && ($walkthroughObject['content']['body'][1]['node'] ?? '') === 'paragraph'
+        && trim((string) ($walkthroughObject['content']['body'][1]['text'] ?? '')) !== '',
 
     'the first beat carries exactly a disabled back Action and an enabled next Action' =>
-        count($spatialActions) === 2
-        && ($spatialBack['availability']['state'] ?? ($spatialBack['availability'] ?? '')) === 'disabled'
-        && trim((string) ($spatialBack['availability']['reason'] ?? '')) !== ''
-        && ($spatialNext['availability'] ?? '') === 'enabled',
+        count($walkthroughActions) === 2
+        && ($walkthroughBack['availability']['state'] ?? ($walkthroughBack['availability'] ?? '')) === 'disabled'
+        && trim((string) ($walkthroughBack['availability']['reason'] ?? '')) !== ''
+        && ($walkthroughNext['availability'] ?? '') === 'enabled',
 
     'each Action carries operation_invocation targeting demo.back/demo.advance with this beat\'s own id' =>
-        ($spatialBack['operation_invocation']['service'] ?? '') === 'demo.elonn'
-        && ($spatialBack['operation_invocation']['operation'] ?? '') === 'demo.back'
-        && ($spatialBack['operation_invocation']['object_id'] ?? '') === $spatialFirstObjectId
-        && ($spatialNext['operation_invocation']['operation'] ?? '') === 'demo.advance'
-        && ($spatialNext['operation_invocation']['object_id'] ?? '') === $spatialFirstObjectId,
+        ($walkthroughBack['operation_invocation']['service'] ?? '') === 'demo.elonn'
+        && ($walkthroughBack['operation_invocation']['operation'] ?? '') === 'demo.back'
+        && ($walkthroughBack['operation_invocation']['object_id'] ?? '') === $walkthroughFirstObjectId
+        && ($walkthroughNext['operation_invocation']['operation'] ?? '') === 'demo.advance'
+        && ($walkthroughNext['operation_invocation']['object_id'] ?? '') === $walkthroughFirstObjectId,
 
     // A second, hoisted copy of Back/Next on the Dataset's flat top-level actions registry
     // (demo.elonn's own former datasetActions()) carried a different id from the Object's own
@@ -279,7 +271,7 @@ $checks = [
     // Object's actions in body. The beat Object already nests its own Actions directly
     // (action.md, Containment); there is nothing left to hoist.
     'the Dataset carries no top-level actions registry -- the beat Object already nests its own' =>
-        ($spatialPresent['actions'] ?? null) === [],
+        ($walkthroughPresent['actions'] ?? null) === [],
 
     'demo.advance from the first beat returns the second beat, with back now enabled' =>
         ($secondBeatObject['id'] ?? '') === $secondBeatObjectId
@@ -288,19 +280,19 @@ $checks = [
     'the first and second beats\' back/next Actions carry different ids -- a Runtime\'s dataset-wide '
         . 'Action index (action.md: unique within a Dataset) must never let one beat\'s Action silently '
         . 'overwrite another\'s once both Objects are present in the same Carry Dataset' =>
-        ($spatialBack['id'] ?? '') !== '' && ($spatialNext['id'] ?? '') !== ''
-        && ($spatialBack['id'] ?? '') !== (demo_action_by_id($secondBeatActions, $secondBeatObjectId . ':back')['id'] ?? '')
-        && ($spatialNext['id'] ?? '') !== (demo_action_by_id($secondBeatActions, $secondBeatObjectId . ':next')['id'] ?? ''),
+        ($walkthroughBack['id'] ?? '') !== '' && ($walkthroughNext['id'] ?? '') !== ''
+        && ($walkthroughBack['id'] ?? '') !== (demo_action_by_id($secondBeatActions, $secondBeatObjectId . ':back')['id'] ?? '')
+        && ($walkthroughNext['id'] ?? '') !== (demo_action_by_id($secondBeatActions, $secondBeatObjectId . ':next')['id'] ?? ''),
 
     'calling demo.advance twice independently from the same beat returns the identical next beat -- stateless' =>
         ($advanceFromFirstA['objects'][0] ?? null) === ($advanceFromFirstB['objects'][0] ?? null),
 
     'demo.back from the first beat stays on the first beat, not an error, back still disabled' =>
-        ($backFromFirstObject['id'] ?? '') === $spatialFirstObjectId
+        ($backFromFirstObject['id'] ?? '') === $walkthroughFirstObjectId
         && (($backFromFirst['errors'] ?? []) === []),
 
     'demo.advance from the last beat stays on the last beat, next still disabled' =>
-        ($lastBeatAgainObject['id'] ?? '') === $spatialLastObjectId
+        ($lastBeatAgainObject['id'] ?? '') === $walkthroughLastObjectId
         && ($lastBeatAgainNext['availability']['state'] ?? '') === 'disabled',
 
     'demo.advance with an unknown object_id returns demo.beat_not_found, no content' =>
@@ -308,50 +300,43 @@ $checks = [
         && ($beatNotFound['objects'] ?? []) === [],
 
     'a beat\'s own content never carries operation_invocation or a raw object_id field' =>
-        !array_key_exists('operation_invocation', $spatialObject['content'] ?? [])
-        && !array_key_exists('object_id', $spatialObject['content'] ?? []),
+        !array_key_exists('operation_invocation', $walkthroughObject['content'] ?? [])
+        && !array_key_exists('object_id', $walkthroughObject['content'] ?? []),
 
     'no beat hardcodes a REPLACE_WITH_REAL placeholder anywhere' =>
-        !str_contains(json_encode($spatialSteps) ?: '', 'REPLACE_WITH_REAL')
-        && !str_contains(json_encode($webSteps) ?: '', 'REPLACE_WITH_REAL'),
+        !str_contains(json_encode($walkthroughSteps) ?: '', 'REPLACE_WITH_REAL'),
 
-    'the web script drops the two Full Space/marker beats and the welcome beats\' spatial fields' =>
-        !in_array('beat.geo_invite_full_space', array_column($webSteps, 'id'), true)
-        && !in_array('beat.geo_explore_markers', array_column($webSteps, 'id'), true)
-        && !array_key_exists('target', $webSteps[0])
-        && array_key_exists('target', $spatialSteps[0]),
+    'the guided-walkthrough script carries the Full Space/marker beats and the welcome beats\' spatial placement fields -- a flat Runtime simply never reads target/frame/position/animation' =>
+        in_array('beat.geo_invite_full_space', array_column($walkthroughSteps, 'id'), true)
+        && in_array('beat.geo_explore_markers', array_column($walkthroughSteps, 'id'), true)
+        && array_key_exists('target', $walkthroughSteps[0]),
 
-    'demo.present_investor_pitch with spatial_ui declared returns the first investor-pitch spatial beat, titled Investor Pitch, with Back/Next in a row' =>
-        ($pitchSpatialObject['id'] ?? '') === $pitchSpatialFirstObjectId
-        && ($pitchSpatialObject['title'] ?? '') === 'Investor Pitch'
-        && ($pitchSpatialPresent['errors'] ?? null) === []
-        && ($pitchSpatialObject['content']['body'][0]['node'] ?? '') === 'group'
-        && ($pitchSpatialObject['content']['body'][0]['presentation'] ?? null) === ['layout' => 'row'],
+    'demo.present_investor_pitch returns the first investor-pitch beat, titled Investor Pitch, with Back/Next in a row' =>
+        ($pitchObject['id'] ?? '') === $pitchFirstObjectId
+        && ($pitchObject['title'] ?? '') === 'Investor Pitch'
+        && ($pitchPresent['errors'] ?? null) === []
+        && ($pitchObject['content']['body'][0]['node'] ?? '') === 'group'
+        && ($pitchObject['content']['body'][0]['presentation'] ?? null) === ['layout' => 'row'],
 
-    'demo.present_investor_pitch with spatial_ui absent returns the first beat of the investor-pitch web script instead, same title' =>
-        ($pitchWebObject['id'] ?? '') === $pitchWebFirstObjectId
-        && ($pitchWebObject['title'] ?? '') === 'Investor Pitch',
-
-    "the investor pitch's opening beat carries spatial placement fields on the spatial script and drops them on the web script, same as the guided walkthrough" =>
-        array_key_exists('target', $pitchSpatialSteps[0])
-        && !array_key_exists('target', $pitchWebSteps[0]),
+    'demo.present_investor_pitch returns the identical beat Object regardless of the calling Runtime\'s declared spatial_ui capability' =>
+        ($pitchFlatObject['id'] ?? '') === $pitchFirstObjectId
+        && ($pitchFlatObject['content'] ?? null) === ($pitchObject['content'] ?? null),
 
     'a guided-walkthrough beat Object id and an investor-pitch beat Object id never collide' =>
-        $spatialScriptId !== $pitchSpatialScriptId && $webScriptId !== $pitchWebScriptId
-        && !str_starts_with($pitchSpatialFirstObjectId, $spatialScriptId . ':')
-        && !str_starts_with($spatialFirstObjectId, $pitchSpatialScriptId . ':'),
+        $walkthroughScriptId !== $pitchScriptId
+        && !str_starts_with($pitchFirstObjectId, $walkthroughScriptId . ':')
+        && !str_starts_with($walkthroughFirstObjectId, $pitchScriptId . ':'),
 
-    'demo.advance from an investor-pitch beat resolves against the investor-pitch script by the beat Object id alone -- not the calling capabilities, which this Call deliberately mismatches' =>
+    'demo.advance from an investor-pitch beat resolves against the investor-pitch script by the beat Object id alone' =>
         ($pitchSecondBeatObject['id'] ?? '') === $pitchSecondBeatObjectId
         && ($pitchAdvanceFromFirst['errors'] ?? null) === [],
 
     'demo.advance from the investor pitch\'s last beat stays on the last beat, next still disabled -- the guided-walkthrough script is never consulted for a pitch beat id' =>
-        ($pitchLastBeatAgainObject['id'] ?? '') === $pitchSpatialLastObjectId
+        ($pitchLastBeatAgainObject['id'] ?? '') === $pitchLastObjectId
         && ($pitchLastBeatAgainNext['availability']['state'] ?? '') === 'disabled',
 
     'no investor-pitch beat hardcodes a REPLACE_WITH_REAL placeholder anywhere' =>
-        !str_contains(json_encode($pitchSpatialSteps) ?: '', 'REPLACE_WITH_REAL')
-        && !str_contains(json_encode($pitchWebSteps) ?: '', 'REPLACE_WITH_REAL'),
+        !str_contains(json_encode($pitchSteps) ?: '', 'REPLACE_WITH_REAL'),
 
     'Unsupported operation returns Dataset.errors' => demo_has_error($unsupportedOperation, 'demo.unsupported_operation'),
     'Missing Call.id returns Dataset.errors' => demo_has_error($missingId, 'call.id_required'),
@@ -362,9 +347,9 @@ $checks = [
     'Demo /metrics returns a Service-Metrics Snapshot for admin.elonn' => ($authenticatedMetrics['contract_version'] ?? '') === '1.0'
         && ($authenticatedMetrics['service'] ?? '') === 'demo.elonn',
 
-    'Demo Call response does not use protocol wrapper fields' => !array_key_exists('status', $spatialPresent)
-        && !array_key_exists('steps', $spatialPresent)
-        && !array_key_exists('sequence', $spatialPresent),
+    'Demo Call response does not use protocol wrapper fields' => !array_key_exists('status', $walkthroughPresent)
+        && !array_key_exists('steps', $walkthroughPresent)
+        && !array_key_exists('sequence', $walkthroughPresent),
 
     'Demo registers canonical call route' => str_contains($application, "'/demo/call'"),
     'Demo publishes a legacy service descriptor' => str_contains($application, "'/descriptor'")
@@ -415,11 +400,11 @@ $checks = [
         && ($audioMediaNode['kind'] ?? '') === 'audio'
         && ($audioMediaNode['playback'] ?? '') === 'native'
         && ($audioMediaNode['behavior']['autoplay'] ?? null) === true
-        && ($audioMediaNode['resource_or_object_ref'] ?? '') === $audioLedgerEntries[$spatialFirstObjectId]['resource_id']
-        && in_array($audioLedgerEntries[$spatialFirstObjectId]['resource_id'], $audioCapableObject['resources'] ?? [], true),
+        && ($audioMediaNode['resource_or_object_ref'] ?? '') === $audioLedgerEntries[$walkthroughFirstObjectId]['resource_id']
+        && in_array($audioLedgerEntries[$walkthroughFirstObjectId]['resource_id'], $audioCapableObject['resources'] ?? [], true),
 
     'the published Resource added to the Dataset carries the audio bytes as a data: URI, never a bare Storage URL a Runtime could not authenticate to fetch' =>
-        (($audioCapablePresent['resources'][0]['id'] ?? '') === $audioLedgerEntries[$spatialFirstObjectId]['resource_id'])
+        (($audioCapablePresent['resources'][0]['id'] ?? '') === $audioLedgerEntries[$walkthroughFirstObjectId]['resource_id'])
         && (($audioCapablePresent['resources'][0]['type'] ?? '') === 'audio')
         && str_starts_with((string) ($audioCapablePresent['resources'][0]['content']['source'] ?? ''), 'data:audio/wav;base64,'),
 

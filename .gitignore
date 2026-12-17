@@ -1,4 +1,5 @@
 .env
+*.swp
 storage/logs/*.log
 storage/demo-environment-status.json
 storage/narration-audio/

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Sequence;
 
 /**
- * The spatial-capable investor-pitch script, served to a Runtime whose declared capabilities
- * include `spatial_ui` (SequenceRepository). Same beat shape and the same rule as
- * GuidedWalkthrough -- see its own class doc: a bag of independent, optional primitives, never a
- * cue-type enum keyed to this one script, and no beat ever advances itself.
+ * The investor-pitch script, served identically to every calling Runtime (SequenceRepository).
+ * Same beat shape and the same rule as GuidedWalkthrough -- see its own class doc: a bag of
+ * independent, optional primitives, never a cue-type enum keyed to this one script, and no beat
+ * ever advances itself.
  *
  * All narrative content below -- the problem, the market, the metrics, the raise -- is draft
  * placeholder content for a separate pitch-deck project, not Elonn's actual investor materials.

@@ -5,8 +5,9 @@
 Demo receives canonical Calls from Conductor and returns the guided-walkthrough
 demonstration one beat at a time, as a canonical Service Dataset: a single `demo.presentation`
 Object carrying that beat's own presentation primitives, plus `back`/`next` Actions that move to
-the adjacent beat. Demo owns demonstration content, progression, and per-Runtime script
-selection only. It does not execute a beat, animate anything, observe a gesture, or own any
+the adjacent beat. Demo owns demonstration content and progression only -- one canonical script
+per demonstration, served identically to every calling Runtime. It does not execute a beat,
+animate anything, observe a gesture, or own any
 Runtime-specific rendering -- that is entirely the calling Runtime's native responsibility,
 exercised through the same generic Action-rendering/dispatch path every other Service's Actions
 already use. Narration itself may reach the member either way: as plain text a Runtime's own
@@ -35,9 +36,9 @@ tests/
 vendor/
 ```
 
-No `migrations/`: all four scripts are static fixture content (`src/Sequence/
-GuidedWalkthrough.php`/`InvestorPitch.php` for a spatial-capable Runtime, their `Web.php`
-counterparts for a flat one), not database-backed. `src/Environment/` is the separate
+No `migrations/`: both scripts are static fixture content (`src/Sequence/
+GuidedWalkthrough.php`/`InvestorPitch.php`, each the one canonical script served to every
+Runtime), not database-backed. `src/Environment/` is the separate
 demo-environment provisioning/reset module
 (fictional demo population, applied through other Services' own real operations) -- distinct
 from the sequence content above, never hardcoding anything a beat itself reacts to.
@@ -85,15 +86,19 @@ never a prerequisite. `demo.advance` and `demo.back` are not Model-selectable; e
 (`source: context`, the standard canonical context key), resolved by Conductor from
 whichever beat's `next`/`back` Action the member actually pressed.
 
-Demo reads the calling Runtime's declared capabilities from `context.runtime.capabilities`
-(forwarded end-to-end by Conductor's own `ServicePlanner`) once, on every one of the four
-operations, to pick which script applies (`SequenceRepository::scriptForRuntime()`) --
-within the `demo.present`/`demo.advance`/`demo.back` family, `GuidedWalkthrough` when
-`spatial_ui` is declared true, `GuidedWalkthroughWeb` otherwise; within
-`demo.present_investor_pitch`'s own family, `InvestorPitch`/`InvestorPitchWeb` the same way.
-`demo.advance`/`demo.back` then locate the given beat by id within that script's own fixed
-order and return the adjacent one. This is a pure function of (`object_id`, capabilities) --
-Demo keeps no record of which beat any member was on.
+`demo.present` and `demo.present_investor_pitch` each serve that family's one canonical script
+(`SequenceRepository::scriptForFamily()`) -- `GuidedWalkthrough` or `InvestorPitch` -- to every
+calling Runtime; script selection does not vary by the calling Runtime's declared capabilities.
+`demo.advance`/`demo.back` recover which script a given beat belongs to from the beat's own
+`object_id` (`SequenceRepository::scriptForObjectId()`) and locate the beat by id within that
+script's own fixed order, returning the adjacent one. This is a pure function of `object_id`
+alone -- Demo keeps no record of which beat any member was on.
+
+Demo still reads the calling Runtime's declared capabilities from `context.runtime.capabilities`
+(forwarded end-to-end by Conductor's own `ServicePlanner`) for one unrelated purpose: deciding
+whether to serve published narration audio instead of text narration for a beat
+(`native_audio_playback`, see `## Narration audio` below) -- never to pick which script to
+serve.
 
 ## Representation
 
@@ -124,8 +129,8 @@ php scripts/publish-narration-audio.php                   # publish to this inst
 php scripts/publish-narration-audio.php --target=production  # publish to demo.elonn.com/storage.elonn.com
 ```
 
-Run this after changing narration text in `GuidedWalkthrough.php`/`GuidedWalkthroughWeb.php`
-(or their Investor Pitch counterparts). Each run:
+Run this after changing narration text in `GuidedWalkthrough.php` or `InvestorPitch.php`. Each
+run:
 
 1. Shells out to narration-studio (config `narration.narrate_bin`) to (re)synthesize every
    beat's narration text into a WAV under `storage/narration-audio/` (config
@@ -191,12 +196,14 @@ behavior; nothing is ever a dead reference to unpublished or unplayable audio.
 
 ## Notes
 
-- The narration/suggested-prompt copy in `GuidedWalkthrough.php`/`GuidedWalkthroughWeb.php` is
-  draft content, reviewed and editable before a live run -- not locked down.
+- The narration/suggested-prompt copy in `GuidedWalkthrough.php`/`InvestorPitch.php` is draft
+  content, reviewed and editable before a live run -- not locked down.
 - Before a live run, the demo environment (`src/Environment/`) must be provisioned: a
   dedicated demo member plus a fabricated, interconnected population of supporting members,
   communities, events, documents and conversations, created through the real operations of
   the Services that own them (never direct database writes, never this Service's own code).
-- `GuidedWalkthroughWeb.php` drops the two Full Space/marker beats entirely and the two
-  welcome beats' spatial fields -- a flat Runtime has no surroundings to open, no markers to
-  select, and places nothing in 3D space.
+- `GuidedWalkthrough.php` includes the two Full Space/marker beats and spatial placement fields
+  on its welcome beats; a flat-screen Runtime simply never reads `target`/`frame`/`position`/
+  `animation`, and its member hears the same Full Space/marker narration without any
+  corresponding native surroundings to open -- a content gap, not a technical one, left to be
+  addressed when that narration is next edited.

@@ -107,6 +107,11 @@ final class NarrationAudioLedger
             throw new \LogicException('This ledger was not loaded from a file and has no path to save to.');
         }
 
+        $directory = dirname($this->path);
+        if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+            throw new \RuntimeException("Could not create '$directory' to save the narration ledger.");
+        }
+
         $payload = json_encode(['beats' => $this->entries], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         $tmpPath = $this->path . '.tmp';
         if (file_put_contents($tmpPath, $payload . "\n") === false) {

@@ -418,6 +418,9 @@ $checks = [
         && ($audioMediaNode['resource_or_object_ref'] ?? '') === $audioLedgerEntries[$spatialFirstObjectId]['resource_id']
         && in_array($audioLedgerEntries[$spatialFirstObjectId]['resource_id'], $audioCapableObject['resources'] ?? [], true),
 
+    'that body node requests its controls hidden -- heard, not operated, while the beat is open (dev.elonn canonical/object.md, Behavior: controls: false never combines with a Runtime leaving the member no way to start playback at all)' =>
+        ($audioMediaNode['behavior']['controls'] ?? null) === false,
+
     'the published Resource added to the Dataset carries the audio bytes as a data: URI, never a bare Storage URL a Runtime could not authenticate to fetch' =>
         (($audioCapablePresent['resources'][0]['id'] ?? '') === $audioLedgerEntries[$spatialFirstObjectId]['resource_id'])
         && (($audioCapablePresent['resources'][0]['type'] ?? '') === 'audio')

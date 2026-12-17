@@ -466,8 +466,11 @@ final class DemoController
 
     /**
      * A beat's currently-published narration audio (dev.elonn canonical/audio.md), as a
-     * `resource` to add to this Dataset's flat `resources` and a `media`/`behavior.autoplay`
-     * body node referencing it -- or null when nothing has (yet) been published for this
+     * `resource` to add to this Dataset's flat `resources` and a `media`/`behavior.autoplay`/
+     * `behavior.controls: false` body node referencing it -- heard, not operated, while the
+     * beat's panel is open (a Runtime unable to honor `autoplay` without a member gesture
+     * still must leave a way to start it, `behavior.controls` never combining with a silent,
+     * uncontrollable player) -- or null when nothing has (yet) been published for this
      * beat, or Storage cannot currently return it (never breaks the beat response itself;
      * falls back to today's content.narration path exactly like an unpublished beat). The
      * audio bytes are embedded directly as a `data:` URI (resource.md: content "may be
@@ -505,7 +508,7 @@ final class DemoController
             'kind' => 'audio',
             'resource_or_object_ref' => $entry['resource_id'],
             'playback' => 'native',
-            'behavior' => ['autoplay' => true],
+            'behavior' => ['autoplay' => true, 'controls' => false],
         ];
 
         return ['resource' => $resource, 'node' => $node];

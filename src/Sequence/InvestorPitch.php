@@ -36,12 +36,35 @@ final class InvestorPitch
                 'frame' => ['type' => 'member_relative'],
                 'position' => ['unit' => 'meters', 'x' => 0.0, 'y' => 0.0, 'z' => 2.0],
                 'animation' => ['effect' => 'fade_in', 'duration_ms' => 1200, 'easing' => 'ease_out'],
+
+
+
                 'narration' => [
-                    'text' => 'Elonn is the operating system for a member\'s own world -- one place '
-                        . 'where every app they use becomes a Service inside it, instead of a '
-                        . 'silo beside it.',
+                    'text' => <<<'NARRATION'
+Welcome to Elonn.
+
+Every major transformation in personal computing has created extraordinary opportunities. The personal computer brought computing into our homes. The internet connected us to the world. The smartphone put that world in our pockets.
+
+Now, two remarkable technologies are converging. Artificial intelligence is changing how we interact with computers, and spatial computing is changing where and how we experience them.
+
+Together, they present an opportunity to fundamentally rethink personal computing.
+
+But what happens if we simply bring yesterday's applications into tomorrow's computing environment? We inherit the same fragmentation, the same limitations, and the same competition for our attention.
+
+We believe there is a better way.
+
+Imagine a world where you no longer navigate applications. Where information, people, places and digital Services come together in a personal computing environment built around you. An environment that is yours, regardless of the device you choose to use.
+
+That is what we are building.
+
+Our ambition is to make Elonn the front page of the spatial computing world.
+
+And rather than simply tell you about that future, we'd like to invite you inside it.
+NARRATION,
                     'language' => 'en-US',
                 ],
+
+
             ],
             [
                 'id' => 'beat.pitch_problem',

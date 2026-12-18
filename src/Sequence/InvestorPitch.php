@@ -69,10 +69,9 @@ NARRATION,
             [
                 'id' => 'beat.pitch_problem',
                 'narration' => [
-                    'text' => 'Today, a person\'s digital life is scattered across dozens of '
-                        . 'disconnected apps that don\'t know about each other, don\'t share a '
-                        . 'model of the person using them, and compete for attention instead of '
-                        . 'cooperating.',
+                    'text' => <<<'NARRATION'
+Today, a person's digital life is scattered across dozens of disconnected apps that don't know about each other, don't share a model of the person using them, and compete for attention instead of cooperating.
+NARRATION,
                     'language' => 'en-US',
                 ],
             ],

@@ -75,10 +75,20 @@ narration for a beat (`native_audio_playback`, see Representation below).
 Every operation returns the same shape -- one beat:
 
 - One `demo.presentation` Object (the four canonical text fields). `content` carries whichever
-  of that beat's own primitives are populated -- `target{kind,ref}` (asset-only),
-  `frame{type,relative_to}`, `position{unit,x,y,z}`, `animation{effect,duration_ms,easing}`,
-  `narration{text,language}`, `suggested_prompt{text}` (nudge copy for Entry, never a literal
-  instruction the Runtime submits). Placed on `carry`.
+  of that beat's own primitives are populated -- `target{kind,resource_or_object_ref}`
+  (asset-only; a `kind:asset` target's ref is resolved by Demo itself to a real Resource, the
+  same `resource_or_object_ref` convention a media node uses), `frame{type,relative_to}`,
+  `position{unit,x,y,z}`, `animation{effect,duration_ms,easing}`, `narration{text,language}`,
+  `suggested_prompt{text}` (nudge copy for Entry, never a literal instruction the Runtime
+  submits). Placed on `carry`. A resolved asset target is never duplicated into a body
+  node -- it is this beat's own declared icon/brand mark, not narrative content, so it stays
+  represented only in `content.target`, identically for every Runtime regardless of capability
+  (the one established exception to Demo never varying what it serves by capability is
+  `native_audio_playback`'s narration-audio substitution, below). Each Runtime realizes a
+  resolved asset target its own way -- a flat Runtime as a small fixed icon beside its own
+  title, a `spatial_ui` Runtime as a real 3D placement (optionally also realizing
+  `frame`/`position`/`animation` in 3D) -- the Runtime's own presentation policy, never
+  Demo's to make for it.
 - `actions.local` on that Object: exactly two Actions, `back` and `next`
   (`dev.elonn canonical/action.md`), each with `operation_invocation` targeting
   `demo.back`/`demo.advance` and this beat's own id as `object_id`. Disabled with a reason at

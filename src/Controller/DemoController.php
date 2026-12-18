@@ -21,8 +21,18 @@ final class DemoController
         private readonly SequenceRepository $sequenceRepository,
         private readonly NarrationAudioLedger $narrationAudioLedger,
         private readonly StorageClient $storageClient,
+        private readonly string $elonnBaseUrl,
     ) {
     }
+
+    /**
+     * A beat's `target.ref` (kind: asset) namespace -- every ref this Service currently
+     * knows how to resolve, mapped to its real file under elonn.local/elonn.com's own
+     * public design-token assets.
+     */
+    private const ASSET_PATHS = [
+        'demo.asset.elonn_logo' => '/design/assets/logos/elonn-logo.png',
+    ];
 
     public function health(Request $request): Response
     {
@@ -364,10 +374,30 @@ final class DemoController
             ? $this->publishedAudioFor($objectId)
             : null;
 
+        // content.body (below) always carries this as an ordinary flat media/image node too,
+        // regardless of spatial_ui -- demo.present/demo.present_investor_pitch return the
+        // identical beat Object to every Runtime no matter what it declares
+        // (completed_work.demo_single_script_per_runtime_consolidation_20261217); which
+        // capabilities a Runtime has decides how it realizes this content, never which
+        // content Demo serves it. content.target itself (not a body media node -- a target
+        // asset is this beat's own declared icon/brand mark, categorically not narrative
+        // content to read inline, completed_work.web_compact_card_thumbnail_row_layout_and_
+        // body_image_cap_20261217) is the one representation every Runtime receives
+        // identically regardless of spatial_ui; each realizes it its own way (a small fixed
+        // icon beside its title on a flat Runtime, a real 3D placement on a spatial one) --
+        // that choice is this Runtime's own presentation policy, not Demo's to make for it.
+        $target = $beat['target'] ?? null;
+        $asset = is_array($target) && ($target['kind'] ?? null) === 'asset'
+            ? $this->assetFor((string) ($target['ref'] ?? ''))
+            : null;
+        if ($asset !== null) {
+            $target = ['kind' => 'asset', 'resource_or_object_ref' => (string) $asset['resource']['id']];
+        }
+
         $content = array_filter([
             'narration' => $audio === null ? ($beat['narration'] ?? null) : null,
             'suggested_prompt' => $beat['suggested_prompt'] ?? null,
-            'target' => $beat['target'] ?? null,
+            'target' => $target,
             'frame' => $beat['frame'] ?? null,
             'position' => $beat['position'] ?? null,
             'animation' => $beat['animation'] ?? null,
@@ -397,6 +427,11 @@ final class DemoController
             ], static fn (mixed $value): bool => $value !== null)),
         ], static fn (mixed $value): bool => $value !== null);
 
+        $resourceIds = array_values(array_filter([
+            $audio === null ? null : (string) $audio['resource']['id'],
+            $asset === null ? null : (string) $asset['resource']['id'],
+        ], static fn (?string $value): bool => $value !== null));
+
         $object = [
             'id' => $objectId,
             'type' => 'demo.presentation',
@@ -409,7 +444,7 @@ final class DemoController
             'summary' => '',
             'description' => '',
             'content' => $content,
-            'resources' => $audio === null ? [] : [(string) $audio['resource']['id']],
+            'resources' => $resourceIds,
             'actions' => $actions,
         ];
 
@@ -433,7 +468,7 @@ final class DemoController
             [],
             [],
             [],
-            $audio === null ? [] : [$audio['resource']],
+            array_values(array_filter([$audio['resource'] ?? null, $asset['resource'] ?? null])),
             [],
             [
                 'service' => 'demo',
@@ -502,6 +537,39 @@ final class DemoController
         ];
 
         return ['resource' => $resource, 'node' => $node];
+    }
+
+    /**
+     * A beat's `target.ref` (kind: asset), resolved to a real image Resource. ASSET_PATHS
+     * is this Service's own small, explicit namespace of refs it actually knows; an
+     * unrecognized ref resolves to null and the beat's target/body are left exactly as they
+     * were (never a broken reference). Unlike narration audio, the referenced file
+     * (elonn.local/elonn.com's own public design-token asset) is already served directly
+     * with no auth gate, so `content.source` is simply that public URL -- no Storage fetch
+     * or byte-embedding needed.
+     *
+     * @return array{resource: array<string, mixed>}|null
+     */
+    private function assetFor(string $ref): ?array
+    {
+        $path = self::ASSET_PATHS[$ref] ?? null;
+        if ($path === null || $this->elonnBaseUrl === '') {
+            return null;
+        }
+
+        $resourceId = 'resource:' . $ref;
+
+        $resource = [
+            'id' => $resourceId,
+            'type' => 'image',
+            'content' => [
+                'label' => 'Elonn logo',
+                'source' => $this->elonnBaseUrl . $path,
+            ],
+            'actions' => [],
+        ];
+
+        return ['resource' => $resource];
     }
 
     /**

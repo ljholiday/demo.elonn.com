@@ -10,11 +10,22 @@ $root = dirname(__DIR__);
 $localKeysUrl = config_value($root, '$_SERVER["APP_ENV"]="local";', 'service_auth.conductor_keys_url');
 $productionKeysUrl = config_value($root, '$_SERVER["APP_ENV"]="production";', 'service_auth.conductor_keys_url');
 
+// A real bug caught in this same session: elonn.local/elonn.com is the bare apex domain, not a
+// `<name>.elonn.*` peer -- demo_peer_url('elonn', ...) built the non-existent host
+// elonn.elonn.local/elonn.elonn.com, which silently 404'd every resolved asset image in a
+// browser (no PHP-side error; Storage/Resource fetches are never made server-side for this URL).
+$localElonnBaseUrl = config_value($root, '$_SERVER["APP_ENV"]="local";', 'services.elonn_base_url');
+$productionElonnBaseUrl = config_value($root, '$_SERVER["APP_ENV"]="production";', 'services.elonn_base_url');
+
 $checks = [
     'Local Demo defaults to local Conductor keys URL' =>
         $localKeysUrl === 'https://conductor.elonn.local/.well-known/elonn-service-keys.json',
     'Production Demo defaults to production Conductor keys URL' =>
         $productionKeysUrl === 'https://conductor.elonn.com/.well-known/elonn-service-keys.json',
+    'Local Demo defaults to the local elonn.local apex, never elonn.elonn.local' =>
+        $localElonnBaseUrl === 'https://elonn.local',
+    'Production Demo defaults to the production elonn.com apex, never elonn.elonn.com' =>
+        $productionElonnBaseUrl === 'https://elonn.com',
 ];
 
 $failed = 0;

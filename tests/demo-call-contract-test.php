@@ -192,7 +192,9 @@ $audioCapablePresent = demo_call_payload(demo_call_controller($audioLedgerEntrie
 ], 'conductor.elonn');
 $audioCapableObject = $audioCapablePresent['objects'][0] ?? [];
 $audioCapableBody = $audioCapableObject['content']['body'] ?? [];
-$audioMediaNode = end($audioCapableBody) ?: [];
+// Found by kind, not position (end($audioCapableBody)) -- robust to body gaining another
+// trailing node later, same as the other content.body lookups in this file.
+$audioMediaNode = demo_body_node_by_kind($audioCapableBody, 'audio');
 
 $audioIncapablePresent = demo_call_payload(demo_call_controller($audioLedgerEntries, $testStorage), [
     'id' => 'call:test:present-spatial-audio-incapable',
@@ -207,6 +209,22 @@ $audioUnpublishedPresent = demo_call_payload(demo_call_controller([], $testStora
     'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true, 'native_audio_playback' => true]]],
 ], 'conductor.elonn');
 $audioUnpublishedObject = $audioUnpublishedPresent['objects'][0] ?? [];
+
+// beat.welcome_narrate (the first guided-walkthrough beat demo.present returns) targets
+// demo.asset.elonn_logo -- this is the asset-resolution fixture, unrelated to audio.
+$assetFlatPresent = demo_call_payload(demo_call_controller([], $testStorage), [
+    'id' => 'call:test:present-asset-flat',
+    'content' => ['operation' => 'demo.present'],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => false]]],
+], 'conductor.elonn');
+$assetFlatObject = $assetFlatPresent['objects'][0] ?? [];
+
+$assetSpatialPresent = demo_call_payload(demo_call_controller([], $testStorage), [
+    'id' => 'call:test:present-asset-spatial',
+    'content' => ['operation' => 'demo.present'],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true]]],
+], 'conductor.elonn');
+$assetSpatialObject = $assetSpatialPresent['objects'][0] ?? [];
 
 $checks = [
     'demo.present returns the first guided-walkthrough beat as one demo.presentation Object, one carry Placement, no errors' =>
@@ -242,6 +260,11 @@ $checks = [
         . 'order -- the one way a Service controls Actions-before-content without any Runtime '
         . 'deciding it (dev.elonn canonical/object.md, Content body), grouped side by side via the '
         . "group node's own presentation.layout (dev.elonn canonical/object.md, Content presentation)" =>
+        // beat.welcome_narrate also targets demo.asset.elonn_logo, resolved into
+        // content.target alone (checked separately below) -- a target asset is this beat's
+        // own declared icon, never also duplicated into a body node (completed_work.
+        // web_compact_card_thumbnail_row_layout_and_body_image_cap_20261217), so body still
+        // has exactly these two nodes.
         count($walkthroughObject['content']['body'] ?? []) === 2
         && ($walkthroughObject['content']['body'][0]['node'] ?? '') === 'group'
         && ($walkthroughObject['content']['body'][0]['presentation'] ?? null) === ['layout' => 'row']
@@ -408,17 +431,29 @@ $checks = [
         && (($audioCapablePresent['resources'][0]['type'] ?? '') === 'audio')
         && str_starts_with((string) ($audioCapablePresent['resources'][0]['content']['source'] ?? ''), 'data:audio/wav;base64,'),
 
-    'a published beat on a Runtime that has not declared native_audio_playback keeps today\'s content.narration-only path unchanged -- no media node, no Resource' =>
+    'a published beat on a Runtime that has not declared native_audio_playback keeps today\'s content.narration-only path unchanged -- no audio media node, no audio Resource' =>
         is_array($audioIncapableObject['content']['narration'] ?? null)
         && trim((string) ($audioIncapableObject['content']['narration']['text'] ?? '')) !== ''
-        && !in_array('media', array_column($audioIncapableObject['content']['body'] ?? [], 'node'), true)
-        && ($audioIncapablePresent['resources'] ?? null) === [],
+        && !in_array('audio', array_column($audioIncapableObject['content']['body'] ?? [], 'kind'), true)
+        && !in_array('audio', array_column($audioIncapablePresent['resources'] ?? [], 'type'), true),
 
     'a native_audio_playback Runtime presenting a beat with no published audio yet still gets content.narration -- never a dead media reference to an unpublished beat' =>
         is_array($audioUnpublishedObject['content']['narration'] ?? null)
         && trim((string) ($audioUnpublishedObject['content']['narration']['text'] ?? '')) !== ''
-        && !in_array('media', array_column($audioUnpublishedObject['content']['body'] ?? [], 'node'), true)
-        && ($audioUnpublishedPresent['resources'] ?? null) === [],
+        && !in_array('audio', array_column($audioUnpublishedObject['content']['body'] ?? [], 'kind'), true)
+        && !in_array('audio', array_column($audioUnpublishedPresent['resources'] ?? [], 'type'), true),
+
+    'a beat targeting demo.asset.elonn_logo, on a Runtime without spatial_ui, gets content.target resolved to the logo Resource -- never duplicated into a body node, since a target asset is this beat\'s own declared icon, not narrative content' =>
+        ($assetFlatObject['content']['target']['kind'] ?? '') === 'asset'
+        && ($assetFlatObject['content']['target']['resource_or_object_ref'] ?? '') !== ''
+        && in_array($assetFlatObject['content']['target']['resource_or_object_ref'], $assetFlatObject['resources'] ?? [], true)
+        && !in_array('image', array_column($assetFlatObject['content']['body'] ?? [], 'kind'), true)
+        && (($assetFlatPresent['resources'][0]['content']['source'] ?? '') === 'https://elonn.test/design/assets/logos/elonn-logo.png'),
+
+    'the same beat, on a spatial_ui-capable Runtime, gets byte-identical content to the flat case -- Demo never varies what it serves by spatial_ui, only a Runtime varies how it realizes it' =>
+        ($assetSpatialObject['content'] ?? null) === ($assetFlatObject['content'] ?? null)
+        && ($assetSpatialObject['content']['target']['resource_or_object_ref'] ?? '') !== ''
+        && in_array($assetSpatialObject['content']['target']['resource_or_object_ref'], $assetSpatialObject['resources'] ?? [], true),
 ];
 
 $failed = 0;
@@ -445,6 +480,21 @@ function demo_operation(array $operations, string $id): array
 }
 
 /**
+ * @param array<int, array<string, mixed>> $body
+ * @return array<string, mixed>
+ */
+function demo_body_node_by_kind(array $body, string $kind): array
+{
+    foreach ($body as $node) {
+        if (($node['node'] ?? '') === 'media' && ($node['kind'] ?? '') === $kind) {
+            return $node;
+        }
+    }
+
+    return [];
+}
+
+/**
  * @param array<int, array<string, mixed>> $actions
  * @return array<string, mixed>
  */
@@ -462,8 +512,11 @@ function demo_action_by_id(array $actions, string $id): array
 /**
  * @param array<string, array{resource_id: string, fingerprint: string}> $narrationAudioEntries
  */
-function demo_call_controller(array $narrationAudioEntries = [], ?StorageClient $storageClient = null): DemoController
-{
+function demo_call_controller(
+    array $narrationAudioEntries = [],
+    ?StorageClient $storageClient = null,
+    string $elonnBaseUrl = 'https://elonn.test'
+): DemoController {
     return new DemoController(
         new ServiceAuthenticator(
             ['admin.elonn' => 'test-admin-demo-token'],
@@ -471,7 +524,8 @@ function demo_call_controller(array $narrationAudioEntries = [], ?StorageClient 
         ),
         new SequenceRepository(),
         NarrationAudioLedger::fromEntries($narrationAudioEntries),
-        $storageClient ?? new StorageClient('http://127.0.0.1:0/unused', new ServiceIdentity('demo.elonn', 'unused'), 1)
+        $storageClient ?? new StorageClient('http://127.0.0.1:0/unused', new ServiceIdentity('demo.elonn', 'unused'), 1),
+        $elonnBaseUrl
     );
 }
 

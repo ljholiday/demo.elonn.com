@@ -6,8 +6,8 @@
         "purpose": "Owns demonstration content -- sequences, assets, and capability requirements -- and returns one as a canonical Service Dataset for native Runtime presentation."
     },
     "contract": {
-        "revision": 5,
-        "published": "2026-12-17T00:00:00Z"
+        "revision": 7,
+        "published": "2026-12-18T00:00:00Z"
     },
     "labels": {},
     "invocation": {
@@ -117,7 +117,7 @@
                         "meaning": "Always empty -- no distinct concept beyond summary."
                     }
                 },
-                "content": "One beat's own bag of independent, optional presentation primitives -- target{kind,ref} (asset-only), frame{type,relative_to}, position{unit,x,y,z}, animation{effect,duration_ms,easing}, narration{text,language}, suggested_prompt{text} (nudge copy for Entry, never a literal instruction the Runtime submits). A field absent from a given beat is simply not present, never a cue-type enum keyed to any one script. When narration audio has been published for this beat (dev.elonn canonical/audio.md) and the calling Runtime declares native_audio_playback, narration is omitted here and a media/audio/playback-native body node referencing the published Resource carries it instead -- never both for the same beat.",
+                "content": "One beat's own bag of independent, optional presentation primitives -- target{kind,resource_or_object_ref} (asset-only; a kind:asset target's ref is resolved by Demo itself to a real Resource, referenced here the same way a media node's resource_or_object_ref is), frame{type,relative_to}, position{unit,x,y,z}, animation{effect,duration_ms,easing}, narration{text,language}, suggested_prompt{text} (nudge copy for Entry, never a literal instruction the Runtime submits). A field absent from a given beat is simply not present, never a cue-type enum keyed to any one script. A resolved asset target is never also duplicated into a body node -- it is this beat's own declared icon/brand mark, categorically not narrative content to read inline, so it stays represented only in content.target, identically for every Runtime regardless of capability (Demo never varies what it serves by capability; only native_audio_playback's narration-audio substitution, below, is the one established exception). Each Runtime decides for itself how to realize a resolved asset target -- a flat Runtime as a small fixed icon beside its own title, a spatial_ui Runtime as a real 3D placement (and, at its own option, also realizing frame/position/animation in 3D) -- that choice is the Runtime's own presentation policy, never Demo's to make for it. When narration audio has been published for this beat (dev.elonn canonical/audio.md) and the calling Runtime declares native_audio_playback, narration is omitted here and a media/audio/playback-native body node referencing the published Resource carries it instead -- never both for the same beat.",
                 "actions.local": "Exactly two Actions, `back` and `next` (dev.elonn canonical/action.md), each carrying operation_invocation targeting demo.back/demo.advance with this beat's own id as object_id. Disabled with a reason at either end of the script -- there is no beat after the last or before the first. A member presses these themselves; a beat never advances on any signal of its own (a timer, narration finishing, or a platform event)."
             }
         }

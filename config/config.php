@@ -27,6 +27,14 @@ return [
         'api_base_url' => rtrim(demo_string_config('ELONN_API_BASE_URL', demo_peer_url('api', $environment)), '/'),
         'social_base_url' => rtrim(demo_string_config('ELONN_SOCIAL_BASE_URL', demo_peer_url('social', $environment)), '/'),
         'docs_base_url' => rtrim(demo_string_config('ELONN_DOCS_BASE_URL', demo_peer_url('docs', $environment)), '/'),
+        // elonn.local/elonn.com itself -- the bare apex domain, not a `<name>.elonn.*`
+        // peer (demo_peer_url() always inserts its own `.elonn.` segment, which would
+        // build the non-existent host elonn.elonn.local/elonn.elonn.com here), so this
+        // follows the same environment-branch 'app.url' above already uses instead.
+        // design-token assets (public/design/assets/...) live there, already served
+        // directly with no auth gate -- unlike Storage, nothing needs fetching/
+        // re-embedding server-side.
+        'elonn_base_url' => demo_service_url('ELONN_SITE_BASE_URL', $environment, 'https://elonn.local', 'https://elonn.com'),
     ],
     'storage_service' => [
         'base_url' => demo_peer_url('storage', $environment),

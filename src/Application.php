@@ -54,7 +54,8 @@ final class Application
                     (string) ($storageConfig['token'] ?? '')
                 ),
                 (int) ($storageConfig['timeout_seconds'] ?? 8)
-            )
+            ),
+            (string) ($this->config['services']['elonn_base_url'] ?? '')
         );
 
         $apiBaseUrl = (string) ($this->config['services']['api_base_url'] ?? '');

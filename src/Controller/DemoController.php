@@ -520,7 +520,7 @@ final class DemoController
             // content.label, not left absent -- the same convention paint.elonn.local's own
             // resourceObject() already follows ("Drawing preview", "Drawing marks"). Without
             // it every Runtime's generic label-fallback (label -> name -> id) shows this
-            // Resource's raw content-addressed id to the member instead.
+            // Resource's raw id to the member instead.
             'content' => [
                 'label' => 'Narration audio',
                 'source' => 'data:audio/wav;base64,' . base64_encode($bytes),

@@ -9,9 +9,8 @@ namespace App\Narration;
  * currently has published narration audio, and whether that audio is still current for the
  * beat's present narration text/voice/language/speed (dev.elonn canonical/audio.md).
  *
- * A Resource id is content-addressed (`storage.elonn:sha256:<hash-of-the-bytes>`, Storage's
- * own ResourceStore::newResourceId()) -- identical regardless of which Storage instance it
- * was published to. What IS environment-specific is which beats THIS environment's own
+ * A Resource id is assigned by the Storage instance that creates it and is independent of
+ * the audio bytes. This ledger records which beats THIS environment's own
  * Storage instance has actually had audio published to; this ledger is this Service's own
  * record of that, read and written only through this Service's own HTTP boundary (see
  * DemoController::publishNarration() and the GET /demo/narration/ledger route) -- never a

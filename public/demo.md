@@ -23,8 +23,8 @@ content for a separate pitch-deck project, not Elonn's actual investor materials
 
 - Service id: `demo.elonn`
 - Domain: `demonstration`
-- Revision: `5`
-- Published: `2026-12-17T00:00:00Z`
+- Revision: `8`
+- Published: `2026-12-19T00:00:00Z`
 - Canonical JSON: `https://demo.elonn.com/demo.json`
 - Service Publication: `https://demo.elonn.com/demo-publication.json`
 
@@ -32,7 +32,7 @@ content for a separate pitch-deck project, not Elonn's actual investor materials
 
 - Service: `demo.elonn`
 - Endpoint: `POST /demo/call`
-- Operations: `demo.present`, `demo.present_investor_pitch`, `demo.advance`, `demo.back`
+- Operations: `demo.present`, `demo.present_investor_pitch`, `demo.advance`, `demo.back`, `demo.resource.authorize`
 - Request structure: `Call`
 - Response structure: `Dataset`
 - Authentication: Elonn service authentication
@@ -68,11 +68,11 @@ keeps no record of which beat any member was on.
 
 Demo still reads the calling Runtime's declared capabilities from `context.runtime.capabilities`
 for one unrelated purpose: deciding whether to serve published narration audio instead of text
-narration for a beat (`native_audio_playback`, see Representation below).
+narration for a beat (the Runtime declares `native_audio_playback` and `relationship_resource_delivery`).
 
 ## Representation
 
-Every operation returns the same shape -- one beat:
+The presentation operations return one beat:
 
 - One `demo.presentation` Object (the four canonical text fields). `content` carries whichever
   of that beat's own primitives are populated -- `target{kind,resource_or_object_ref}`
@@ -94,18 +94,27 @@ Every operation returns the same shape -- one beat:
   `demo.back`/`demo.advance` and this beat's own id as `object_id`. Disabled with a reason at
   either end of a script -- there is no beat after the last or before the first.
 - When this beat's narration audio has been published (`scripts/publish-narration-audio.php`,
-  `dev.elonn canonical/audio.md`) and the calling Runtime declares `native_audio_playback` in
+  `dev.elonn canonical/audio.md`) and the calling Runtime declares `native_audio_playback` and `relationship_resource_delivery` in
   `context.runtime.capabilities`, `content.narration` is omitted and a `media{kind:"audio",
   resource_or_object_ref,playback:"native"}` body node with `behavior.autoplay` is added
   instead, with a matching `audio` Resource added to the Dataset's `resources` -- never both
   the text-to-speech path and the prerecorded-audio path for the same beat. A beat not yet
   published, or a Runtime that has not declared the capability, gets `content.narration` as
-  above, unchanged.
+  above. The Object's Resource reference has a delivery Relationship. The Resource carries
+  its identity and label.
 
 A beat never carries any other `operation_invocation`, and never auto-advances on any signal of
 its own (a timer, narration finishing, or a platform event): the member reads or hears a beat's
 own narration and suggested_prompt, performs the action themselves on the real platform, then
 presses that beat's own `next`/`back` Action themselves.
+
+## Narration delivery
+
+`demo.resource.authorize` is a read-only operation invoked by Conductor for
+protected Resource delivery. Demo checks the exact Object, Resource, and
+Relationship against its publication ledger. Its decision names Storage as
+custodian when access is allowed. Earlier published revisions remain available
+under their original identities when narration is republished.
 
 ## Errors
 

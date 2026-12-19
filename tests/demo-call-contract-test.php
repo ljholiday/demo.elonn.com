@@ -175,8 +175,7 @@ $pitchLastBeatAgainObject = $pitchAdvancePastLast['objects'][0] ?? [];
 $pitchLastBeatAgainNext = demo_action_by_id($pitchLastBeatAgainObject['actions'] ?? [], $pitchLastObjectId . ':next');
 
 // -- dev.elonn canonical/audio.md: published narration audio on a capable Runtime ---------
-// A real Resource, really uploaded to the configured Storage, so publishedAudioFor() really
-// fetches it back over authenticated HTTP rather than trusting an untested fixture id.
+// Publish an independently identified Resource in the narration ledger.
 $audioFixtureResource = $testStorage->create('audio/wav', 'fixture-audio-bytes');
 $audioLedgerEntries = [
     $walkthroughFirstObjectId => [
@@ -188,7 +187,7 @@ $audioLedgerEntries = [
 $audioCapablePresent = demo_call_payload(demo_call_controller($audioLedgerEntries, $testStorage), [
     'id' => 'call:test:present-spatial-audio-capable',
     'content' => ['operation' => 'demo.present'],
-    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true, 'native_audio_playback' => true]]],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true, 'native_audio_playback' => true, 'relationship_resource_delivery' => true]]],
 ], 'conductor.elonn');
 $audioCapableObject = $audioCapablePresent['objects'][0] ?? [];
 $audioCapableBody = $audioCapableObject['content']['body'] ?? [];
@@ -206,7 +205,7 @@ $audioIncapableObject = $audioIncapablePresent['objects'][0] ?? [];
 $audioUnpublishedPresent = demo_call_payload(demo_call_controller([], $testStorage), [
     'id' => 'call:test:present-spatial-audio-unpublished',
     'content' => ['operation' => 'demo.present'],
-    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true, 'native_audio_playback' => true]]],
+    'context' => ['runtime' => ['capabilities' => ['spatial_ui' => true, 'native_audio_playback' => true, 'relationship_resource_delivery' => true]]],
 ], 'conductor.elonn');
 $audioUnpublishedObject = $audioUnpublishedPresent['objects'][0] ?? [];
 
@@ -426,10 +425,13 @@ $checks = [
         && ($audioMediaNode['resource_or_object_ref'] ?? '') === $audioLedgerEntries[$walkthroughFirstObjectId]['resource_id']
         && in_array($audioLedgerEntries[$walkthroughFirstObjectId]['resource_id'], $audioCapableObject['resources'] ?? [], true),
 
-    'the published Resource added to the Dataset carries the audio bytes as a data: URI, never a bare Storage URL a Runtime could not authenticate to fetch' =>
+    'the published Resource is described by its identity and a delivery Relationship' =>
         (($audioCapablePresent['resources'][0]['id'] ?? '') === $audioLedgerEntries[$walkthroughFirstObjectId]['resource_id'])
         && (($audioCapablePresent['resources'][0]['type'] ?? '') === 'audio')
-        && str_starts_with((string) ($audioCapablePresent['resources'][0]['content']['source'] ?? ''), 'data:audio/wav;base64,'),
+        && !array_key_exists('source', $audioCapablePresent['resources'][0]['content'])
+        && ($audioCapablePresent['relationships'][0]['type'] ?? '') === 'resource.delivery_authority'
+        && ($audioCapablePresent['relationships'][0]['source'] ?? '') === $walkthroughFirstObjectId
+        && ($audioCapablePresent['relationships'][0]['target'] ?? '') === $audioFixtureResource['id'],
 
     'a published beat on a Runtime that has not declared native_audio_playback keeps today\'s content.narration-only path unchanged -- no audio media node, no audio Resource' =>
         is_array($audioIncapableObject['content']['narration'] ?? null)

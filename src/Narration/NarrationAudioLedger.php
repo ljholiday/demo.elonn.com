@@ -23,6 +23,8 @@ final class NarrationAudioLedger
     /** @var array<string, array{resource_id: string, fingerprint: string}> */
     private array $entries;
 
+    private array $previous = [];
+
     private ?string $path = null;
 
     /** @param array<string, array{resource_id: string, fingerprint: string}> $entries */
@@ -43,6 +45,7 @@ final class NarrationAudioLedger
         $entries = is_array($raw) && is_array($raw['beats'] ?? null) ? $raw['beats'] : [];
 
         $ledger = new self(self::validEntries($entries));
+        $ledger->previous = is_array($raw['previous'] ?? null) ? $raw['previous'] : [];
         $ledger->path = $path;
         return $ledger;
     }
@@ -91,8 +94,18 @@ final class NarrationAudioLedger
         return $entry !== null && $entry['fingerprint'] === $expectedFingerprint;
     }
 
+    public function authorizes(string $beatId, string $resourceId): bool
+    {
+        return ($this->entries[$beatId]['resource_id'] ?? null) === $resourceId
+            || ($this->previous[$beatId][$resourceId] ?? false) === true;
+    }
+
     public function record(string $beatId, string $resourceId, string $fingerprint): void
     {
+        $old = $this->entries[$beatId]['resource_id'] ?? null;
+        if ($old !== null && $old !== $resourceId) {
+            $this->previous[$beatId][$old] = true;
+        }
         $this->entries[$beatId] = ['resource_id' => $resourceId, 'fingerprint' => $fingerprint];
     }
 
@@ -111,7 +124,7 @@ final class NarrationAudioLedger
             throw new \RuntimeException("Could not create '$directory' to save the narration ledger.");
         }
 
-        $payload = json_encode(['beats' => $this->entries], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        $payload = json_encode(['beats' => $this->entries, 'previous' => $this->previous], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         $tmpPath = $this->path . '.tmp';
         if (file_put_contents($tmpPath, $payload . "\n") === false) {
             throw new \RuntimeException("Could not write '$tmpPath' -- check this process can write to its directory.");

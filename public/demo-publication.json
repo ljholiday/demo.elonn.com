@@ -13,12 +13,16 @@
     {
       "id": "demo_investor_pitch",
       "description": "Serve the current beat of the investor-pitch demonstration, as an ordinary Object with Back/Next Actions."
+    },
+    {
+      "id": "resource_delivery_authorization",
+      "description": "Authorize delivery of Resource contents through the published narration Relationship."
     }
   ],
   "contract": {
     "json": "https://demo.elonn.com/demo.json",
     "markdown": "https://demo.elonn.com/demo.md",
-    "revision": 7
+    "revision": 8
   },
-  "published": "2026-12-18T00:00:00Z"
+  "published": "2026-12-19T00:00:00Z"
 }

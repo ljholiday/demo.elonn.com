@@ -249,10 +249,11 @@ final class DemoController
         return match ($operation) {
             'demo.present' => Response::json($this->presentDataset($call)),
             'demo.present_investor_pitch' => Response::json($this->presentInvestorPitchDataset($call)),
+            'demo.resource.authorize' => Response::json($this->authorizeResource($call)),
             'demo.advance' => Response::json($this->advanceDataset($call, 1)),
             'demo.back' => Response::json($this->advanceDataset($call, -1)),
             default => Response::json($this->dataset([], [], [], [], [], [
-                $this->error('demo.unsupported_operation', 'Demo supports operations demo.present, demo.present_investor_pitch, demo.advance, and demo.back.'),
+                $this->error('demo.unsupported_operation', 'The requested Demo operation is unsupported.'),
             ], ['service' => 'demo', 'operation' => $operation])),
         };
     }
@@ -364,13 +365,9 @@ final class DemoController
 
         $narrationText = (string) ($beat['narration']['text'] ?? 'A guided walkthrough of Elonn.');
 
-        // dev.elonn canonical/audio.md: prerecorded narration audio and speech synthesis are
-        // never both requested for the same text. A capability-declaring, published beat gets
-        // the media/autoplay node and no `content.narration` (nothing left for a Runtime's
-        // speakNarrationFor()-style mechanism to read); anything else keeps today's
-        // content.narration-only path unchanged -- never a reference an unpublished beat or an
-        // incapable Runtime cannot resolve.
-        $audio = ($this->callCapabilities($call)['native_audio_playback'] ?? false) === true
+        $capabilities = $this->callCapabilities($call);
+        $audio = ($capabilities['native_audio_playback'] ?? false) === true
+            && ($capabilities['relationship_resource_delivery'] ?? false) === true
             ? $this->publishedAudioFor($objectId)
             : null;
 
@@ -456,17 +453,8 @@ final class DemoController
 
         return $this->dataset(
             [$object],
-            // Nothing to hoist to the Dataset's flat top-level actions registry: $object
-            // already carries its own Back/Next nested directly (action.md, Containment), the
-            // same ids content.body's own action nodes above reference. A second, hoisted copy
-            // here (demo.elonn's own former datasetActions(), since removed) had a different id
-            // (the 'action:' . object id . ':' . action id scheme) from the original, so
-            // World's withActionsNestedOnTargets() never recognised it as the same Action and
-            // folded it back onto the Object's own actions a second time -- a real, live
-            // duplicate Back/Next once Composer::withActionsPlacedInBody() started placing
-            // every one of an Object's actions in body.
             [],
-            [],
+            isset($audio['relationship']) ? [$audio['relationship']] : [],
             [],
             array_values(array_filter([$audio['resource'] ?? null, $asset['resource'] ?? null])),
             [],
@@ -484,22 +472,7 @@ final class DemoController
         );
     }
 
-    /**
-     * A beat's currently-published narration audio (dev.elonn canonical/audio.md), as a
-     * `resource` to add to this Dataset's flat `resources` and a `media`/`behavior.autoplay`
-     * body node referencing it -- or null when nothing has (yet) been published for this
-     * beat, or Storage cannot currently return it (never breaks the beat response itself;
-     * falls back to today's content.narration path exactly like an unpublished beat). The
-     * audio bytes are embedded directly as a `data:` URI (resource.md: content "may be
-     * represented by retrieval information rather than embedded bytes" -- the converse also
-     * holds) because Storage requires first-party service authentication on every route,
-     * including content retrieval, so a Runtime cannot fetch a Storage URL directly itself;
-     * Demo fetches the bytes from Storage with its own service credential once per request
-     * and embeds them, the same way Paint embeds its own preview bytes rather than handing a
-     * Runtime a Storage URL it could never use.
-     *
-     * @return array{resource: array<string, mixed>, node: array<string, mixed>}|null
-     */
+    /** @return array{resource: array, node: array, relationship: array}|null */
     private function publishedAudioFor(string $objectId): ?array
     {
         $entry = $this->narrationAudioLedger->get($objectId);
@@ -507,25 +480,17 @@ final class DemoController
             return null;
         }
 
-        try {
-            $bytes = $this->storageClient->content($entry['resource_id']);
-        } catch (Throwable) {
-            return null;
-        }
-
         $resource = [
             'id' => $entry['resource_id'],
             'type' => 'audio',
-            // dev.elonn canonical/resource.md, Structure: a human label belongs in
-            // content.label, not left absent -- the same convention paint.elonn.local's own
-            // resourceObject() already follows ("Drawing preview", "Drawing marks"). Without
-            // it every Runtime's generic label-fallback (label -> name -> id) shows this
-            // Resource's raw id to the member instead.
-            'content' => [
-                'label' => 'Narration audio',
-                'source' => 'data:audio/wav;base64,' . base64_encode($bytes),
-            ],
+            'content' => ['label' => 'Narration audio'],
             'actions' => [],
+        ];
+        $relationship = [
+            'id' => $this->deliveryRelationshipId($objectId, $entry['resource_id']),
+            'type' => 'resource.delivery_authority',
+            'source' => $objectId,
+            'target' => $entry['resource_id'],
         ];
 
         $node = [
@@ -536,7 +501,36 @@ final class DemoController
             'behavior' => ['autoplay' => true],
         ];
 
-        return ['resource' => $resource, 'node' => $node];
+        return ['resource' => $resource, 'node' => $node, 'relationship' => $relationship];
+    }
+
+    private function deliveryRelationshipId(string $objectId, string $resourceId): string
+    {
+        return 'delivery:' . $objectId . ':' . $resourceId;
+    }
+
+    private function authorizeResource(array $call): array
+    {
+        $content = $call['content'];
+        $member = $call['context']['authenticated_member']['id'] ?? null;
+        $object = $content['object_id'] ?? null;
+        $resource = $content['resource_id'] ?? null;
+        $relationship = $content['relationship_id'] ?? null;
+        $allowed = is_string($member) && ctype_digit($member)
+            && ($call['context']['boundary'] ?? null) === 'conductor-resource-delivery'
+            && is_string($object) && is_string($resource)
+            && $relationship === 'relationship:delivery:demo.elonn:' . $this->deliveryRelationshipId($object, $resource)
+            && $this->narrationAudioLedger->authorizes($object, $resource);
+
+        $result = [
+            'member_id' => $member, 'object_id' => $object, 'resource_id' => $resource,
+            'relationship_id' => $relationship, 'allowed' => $allowed,
+        ];
+        if ($allowed) {
+            $result['custodian'] = 'storage.elonn';
+        }
+
+        return $this->dataset([], [], [], [], [], [], ['resource_delivery' => $result]);
     }
 
     /**
@@ -645,8 +639,8 @@ final class DemoController
 
         $content = (array) $call['content'];
         $operation = (string) ($content['operation'] ?? '');
-        if (!in_array($operation, ['demo.present', 'demo.present_investor_pitch', 'demo.advance', 'demo.back'], true)) {
-            $errors[] = $this->error('demo.unsupported_operation', 'Demo supports operations demo.present, demo.present_investor_pitch, demo.advance, and demo.back.');
+        if (!in_array($operation, ['demo.present', 'demo.present_investor_pitch', 'demo.advance', 'demo.back', 'demo.resource.authorize'], true)) {
+            $errors[] = $this->error('demo.unsupported_operation', 'The requested Demo operation is unsupported.');
         }
 
         return $errors;
